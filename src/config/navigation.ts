@@ -14,6 +14,7 @@ import {
   Trophy,
   Users,
   Settings2,
+  Store,
   Wallet,
 } from 'lucide-react';
 
@@ -26,6 +27,7 @@ export type AppRouteKey =
   | 'cards-balances'
   | 'fuel-finance'
   | 'recharges-allocations'
+  | 'collectors'
   | 'treasury'
   | 'incidents'
   | 'announcements'
@@ -120,6 +122,14 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
     href: '/recharges-allocations',
     description: 'Recharges Wave et allocations TotalEnergies liées',
     icon: ArrowLeftRight,
+  },
+  {
+    key: 'collectors',
+    section: 'finance',
+    label: 'Stands & collecteurs',
+    href: '/collectors',
+    description: 'Caisses espèces des stands en gare',
+    icon: Store,
   },
   {
     key: 'treasury',

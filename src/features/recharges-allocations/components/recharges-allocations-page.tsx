@@ -78,6 +78,7 @@ export const allocationStatusLabel: Record<AllocationStatus, { label: string; co
 export const allocationSourceLabel: Record<string, string> = {
   'driver-recharge': 'Recharge Wave',
   replay: 'Rejeu recharge',
+  'cash-collect': 'Recharge espèces (stand)',
   'bonus-payout': 'Bonus objectif',
   correction: 'Correction',
   admin: 'Admin / flotte',
@@ -86,7 +87,9 @@ export const allocationSourceLabel: Record<string, string> = {
 
 /** Pourquoi une allocation n'a pas de recharge (quand c'est normal). */
 const noRechargeReason = (source: AllocationSource) =>
-  source === 'bonus-payout'
+  source === 'cash-collect'
+    ? 'Payée en espèces au stand'
+    : source === 'bonus-payout'
     ? 'Pas de recharge : bonus objectif'
     : source === 'correction'
       ? 'Pas de recharge : correction'
