@@ -23,6 +23,7 @@ import { FuelPurchasesPage } from '@/features/fuel/components/fuel-purchases-pag
 import { CockpitPage } from '@/features/cockpit/components/cockpit-page';
 import { FuelFinancePage } from '@/features/fuel-finance/components/fuel-finance-page';
 import { RechargesAllocationsPage } from '@/features/recharges-allocations/components/recharges-allocations-page';
+import { CollectorsPage } from '@/features/collectors/components/collectors-page';
 import { TreasuryPage } from '@/features/treasury/components/treasury-page';
 import { IncidentsPage } from '@/features/incidents/components/incidents-page';
 import { PartnerDetailPage } from '@/features/partners/components/partner-detail-page';
@@ -103,6 +104,10 @@ export const appRouter = createBrowserRouter([
       {
         path: '/recharges-allocations',
         element: <RechargesAllocationsPage />,
+      },
+      {
+        path: '/collectors',
+        element: <CollectorsPage />,
       },
       {
         path: '/treasury',
