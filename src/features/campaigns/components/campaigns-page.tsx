@@ -4,17 +4,19 @@ import {
   Badge,
   Button,
   Group,
+  Image,
   Stack,
   Table,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
+import { campaignCoverSrc } from '../cover';
 import { notifications } from '@mantine/notifications';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 
 import type { Campaign, CampaignFormValues, CampaignStatus } from '../types';
-import { KIND_LABEL, STATUS_LABEL } from '../labels';
+import { KIND_LABEL, MECHANIC_LABEL, STATUS_LABEL } from '../labels';
 import { createCampaign, formToCreateBody, listCampaigns } from '../api';
 import { CampaignFormModal } from './campaign-form-modal';
 
@@ -77,7 +79,7 @@ export function CampaignsPage() {
       setModalOpen(false);
       notifications.show({
         color: 'green',
-        title: 'Campagne créée',
+        title: 'Défi créé',
         message: `${campaign.title} — brouillon`,
       });
     } catch (e) {
@@ -95,20 +97,20 @@ export function CampaignsPage() {
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>Campagnes jeux</Title>
+          <Title order={2}>Défis & campagnes</Title>
           <Text c="dimmed" size="sm">
-            Concours chauffeurs · tirage = inscrits seulement
+            Tirage au sort, course au classement ou bonus challenge
           </Text>
         </div>
         <Group>
           <Button component={Link} to="/campaigns/draws" variant="light">
-            Tirages
+            Résultats
           </Button>
           <Button component={Link} to="/campaigns/fulfillment" variant="light">
             Livraison
           </Button>
           <Button leftSection={<IconPlus size={16} />} onClick={() => setModalOpen(true)}>
-            Nouvelle campagne
+            Nouveau défi
           </Button>
         </Group>
       </Group>
@@ -124,8 +126,10 @@ export function CampaignsPage() {
       <Table striped highlightOnHover withTableBorder>
         <Table.Thead>
           <Table.Tr>
+            <Table.Th>Cover</Table.Th>
             <Table.Th>Titre</Table.Th>
-            <Table.Th>Type</Table.Th>
+            <Table.Th>Catégorie</Table.Th>
+            <Table.Th>Comment on gagne</Table.Th>
             <Table.Th>Statut</Table.Th>
             <Table.Th>Dates</Table.Th>
             <Table.Th>Inscrits</Table.Th>
@@ -135,11 +139,22 @@ export function CampaignsPage() {
           {filtered.map((c) => (
             <Table.Tr key={c.id}>
               <Table.Td>
+                <Image
+                  src={campaignCoverSrc(c)}
+                  alt=""
+                  w={56}
+                  h={36}
+                  radius="sm"
+                  fit="cover"
+                />
+              </Table.Td>
+              <Table.Td>
                 <Text component={Link} to={`/campaigns/${c.id}`} fw={600} c="blue">
                   {c.title}
                 </Text>
               </Table.Td>
               <Table.Td>{KIND_LABEL[c.kind]}</Table.Td>
+              <Table.Td>{MECHANIC_LABEL[c.mechanic || 'lottery']}</Table.Td>
               <Table.Td>
                 <Badge color={statusColor[c.status]}>{STATUS_LABEL[c.status]}</Badge>
               </Table.Td>

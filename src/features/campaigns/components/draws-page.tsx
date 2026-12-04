@@ -25,9 +25,9 @@ export function DrawsPage() {
     <Stack gap="lg">
       <Group justify="space-between">
         <div>
-          <Title order={2}>Tirages</Title>
+          <Title order={2}>Résultats</Title>
           <Text c="dimmed" size="sm">
-            Vue transversale des campagnes tirées
+            Campagnes avec podium déjà désigné
           </Text>
         </div>
         <Button component={Link} to="/campaigns" variant="light">
