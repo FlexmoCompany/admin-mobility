@@ -52,11 +52,20 @@ export function PenaltiesPage() {
   const restoreOneMut = useMutation({
     mutationFn: restoreDriverPenalty,
     onSuccess: (r) => {
-      notifications.show({
-        color: 'green',
-        title: 'Restitué',
-        message: money(r.result.restoredAppliedCents || 0),
-      });
+      const applied = r.result.restoredAppliedCents || 0;
+      if (applied <= 0) {
+        notifications.show({
+          color: 'orange',
+          title: 'Rien à restituer',
+          message: `Prélevé ${money(r.result.deductedCents || 0)} · déjà restitué ${money(r.result.restoredCents || 0)}`,
+        });
+      } else {
+        notifications.show({
+          color: 'green',
+          title: 'Restitué',
+          message: money(applied),
+        });
+      }
       invalidate();
     },
     onError: (e: Error) =>
@@ -66,11 +75,20 @@ export function PenaltiesPage() {
   const restoreAllMut = useMutation({
     mutationFn: restoreAllPenalties,
     onSuccess: (r) => {
-      notifications.show({
-        color: 'green',
-        title: 'Restitution globale',
-        message: `${r.count} chauffeur(s) · ${money(r.restoredAppliedCents)}`,
-      });
+      const applied = r.restoredAppliedCents || 0;
+      if (applied <= 0) {
+        notifications.show({
+          color: 'orange',
+          title: 'Rien à restituer',
+          message: 'Aucun montant restorable.',
+        });
+      } else {
+        notifications.show({
+          color: 'green',
+          title: 'Restitution globale',
+          message: `${r.count} chauffeur(s) · ${money(applied)}`,
+        });
+      }
       invalidate();
     },
     onError: (e: Error) =>
