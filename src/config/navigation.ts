@@ -12,6 +12,7 @@ import {
   Megaphone,
   Package,
   Trophy,
+  Undo2,
   Users,
   Settings2,
   Store,
@@ -32,6 +33,7 @@ export type AppRouteKey =
   | 'incidents'
   | 'announcements'
   | 'campaigns'
+  | 'penalties'
   | 'admins'
   | 'mobility-config'
   | 'ab-test'
@@ -159,10 +161,19 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
   {
     key: 'campaigns',
     section: 'app',
-    label: 'Campagnes',
+    label: 'Défis',
     href: '/campaigns',
     description: 'Jeux, concours, tirages chauffeurs',
     icon: Trophy,
+    superadminOnly: true,
+  },
+  {
+    key: 'penalties',
+    section: 'finance',
+    label: 'Pénalités',
+    href: '/penalties',
+    description: 'Inactivité : désactiver et restituer',
+    icon: Undo2,
     superadminOnly: true,
   },
   {

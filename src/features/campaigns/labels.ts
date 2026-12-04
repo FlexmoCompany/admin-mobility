@@ -1,9 +1,12 @@
 import type {
   CampaignKind,
+  CampaignMechanic,
   CampaignStatus,
   GrantStatus,
+  PayoutMode,
   PrizeKind,
   PrizeRole,
+  ScoreMetric,
 } from './types';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = {
@@ -16,14 +19,30 @@ export const STATUS_LABEL: Record<CampaignStatus, string> = {
 };
 
 export const KIND_LABEL: Record<CampaignKind, string> = {
-  CONTEST: 'Tombola',
+  CONTEST: 'Défi',
   REFERRAL: 'Parrainage',
+};
+
+export const MECHANIC_LABEL: Record<CampaignMechanic, string> = {
+  lottery: 'Tirage au sort',
+  ranking: 'Course au classement',
+  incentive: 'Bonus challenge',
+};
+
+export const METRIC_LABEL: Record<ScoreMetric, string> = {
+  fuel_liters: 'Litres consommés',
+  recharge_amount: 'Montant rechargé',
+};
+
+export const PAYOUT_LABEL: Record<PayoutMode, string> = {
+  once_threshold: 'Récompense unique',
+  per_event: 'À chaque recharge / plein',
 };
 
 export const PRIZE_KIND_LABEL: Record<PrizeKind, string> = {
   cash: 'Espèces',
-  voucher: 'Bon d’achat',
-  physical: 'Cadeau',
+  voucher: 'Bonus carburant',
+  physical: 'Cadeau physique',
 };
 
 export const PRIZE_ROLE_LABEL: Record<PrizeRole, string> = {

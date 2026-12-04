@@ -10,6 +10,7 @@ import { DrawsPage } from '@/features/campaigns/components/draws-page';
 import { FulfillmentPage } from '@/features/campaigns/components/fulfillment-page';
 import { WelcomeBonusExperimentPage } from '@/features/experiments/components/welcome-bonus-page';
 import { MobilityConfigPage } from '@/features/mobility-config/components/mobility-config-page';
+import { PenaltiesPage } from '@/features/penalties/components/penalties-page';
 import { MyAccountPage } from '@/features/admins/components/my-account-page';
 import { AuthPage } from '@/features/auth/auth-page';
 import { RequireAuth } from '@/features/auth/require-auth';
@@ -174,6 +175,14 @@ export const appRouter = createBrowserRouter([
         element: (
           <RequireSuperadmin>
             <MobilityConfigPage />
+          </RequireSuperadmin>
+        ),
+      },
+      {
+        path: '/penalties',
+        element: (
+          <RequireSuperadmin>
+            <PenaltiesPage />
           </RequireSuperadmin>
         ),
       },
