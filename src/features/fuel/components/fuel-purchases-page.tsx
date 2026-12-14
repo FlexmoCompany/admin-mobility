@@ -1,46 +1,32 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ActionIcon,
-  Badge,
-  Card,
-  Group,
-  Pagination,
-  SimpleGrid,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-  Tooltip,
-  Title,
-} from '@mantine/core';
-import { IconEye, IconSearch } from '@tabler/icons-react';
+import { Anchor, Button, Grid, Select, Stack, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { IconSearch } from '@tabler/icons-react';
+
+import { formatDateTime, formatNumber, formatSignedXof, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { getFuelPurchaseStatistics, listFuelPurchases } from '../api/fuel-api';
-import type { FuelPurchaseStatus, ListFuelPurchasesParams } from '../types';
+import type { FuelPurchaseRecord, FuelPurchaseStatus, ListFuelPurchasesParams } from '../types';
+import { FuelLedgerCard } from './fuel-ledger-card';
 
-const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(value ?? 0);
-
-const formatDateTime = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value)
-      )
-    : '-';
-
-const badgeColorByStatus: Record<FuelPurchaseStatus, string> = {
-  pending: 'yellow',
-  processing: 'blue',
-  completed: 'green',
-  failed: 'red',
-  cancelled: 'gray',
+const STATUS: Record<FuelPurchaseStatus, { label: string; tone: Tone }> = {
+  pending: { label: 'En attente', tone: 'warning' },
+  processing: { label: 'En cours', tone: 'info' },
+  completed: { label: 'Validé', tone: 'success' },
+  failed: { label: 'Échec', tone: 'error' },
+  cancelled: { label: 'Annulé', tone: 'neutral' },
 };
+
+const STATUS_OPTIONS = Object.entries(STATUS).map(([value, { label }]) => ({ value, label }));
+
+const gapColor = (value?: number | null) =>
+  value == null || value === 0 ? undefined : value > 0 ? 'var(--fm-success-text)' : 'var(--fm-warning-text)';
 
 export function FuelPurchasesPage() {
   const [page, setPage] = useState(1);
@@ -49,6 +35,7 @@ export function FuelPurchasesPage() {
   const [status, setStatus] = useState<'' | FuelPurchaseStatus>('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const queryParams: ListFuelPurchasesParams = useMemo(
     () => ({
@@ -89,176 +76,234 @@ export function FuelPurchasesPage() {
   const pagination = purchasesQuery.data?.pagination;
   const stats = statsQuery.data;
 
+  // Le panneau montre la ligne choisie, sinon la première de la page.
+  const selected = purchases.find((purchase) => purchase.id === selectedId) ?? purchases[0];
+
+  const resetPage = (apply: () => void) => {
+    apply();
+    setPage(1);
+  };
+
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>Carburants</Title>
-        <Text c="dimmed" mt={4}>
-          Suivi operationnel des achats carburant, volumes et remises.
-        </Text>
-      </div>
+      <PageHeader title="Carburant — Achats TotalEnergies" context="Suivi des pleins" />
 
-      <SimpleGrid cols={{ base: 1, md: 4 }} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cashback conducteur
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(stats?.totalCashback)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Reçu Total
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(stats?.totalReceivedFromPartner)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Écart FlexMo
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(stats?.flexmoSubsidy)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Volume + transactions
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.totalLiters ?? 0} L
-          </Text>
-          <Text size="sm" c="dimmed" mt={4}>
-            {stats?.totalTransactions ?? 0} tx · {stats?.successRate ?? 0}% succès
-          </Text>
-        </Card>
-      </SimpleGrid>
+      <KpiGrid>
+        <KpiCard
+          label="Reçu Total"
+          value={formatXof(stats?.totalReceivedFromPartner)}
+          hint={stats ? `${formatNumber(stats.totalLiters, 1)} L` : undefined}
+        />
+        <KpiCard label="Cashback conducteur" value={formatXof(stats?.totalCashback)} tone="info" />
+        <KpiCard
+          label="Écart FlexMo"
+          value={formatSignedXof(stats?.flexmoSubsidy)}
+          tone={(stats?.flexmoSubsidy ?? 0) < 0 ? 'warning' : 'success'}
+          hint="Négatif = FlexMo finance"
+        />
+        <KpiCard
+          label="Transactions"
+          value={formatNumber(stats?.totalTransactions)}
+          hint={stats ? `${formatNumber(stats.successRate, 1)} % de succès · ${formatNumber(stats.pendingCount)} en attente` : undefined}
+        />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group wrap="wrap">
-          <TextInput
-            placeholder="Rechercher par station ou reference..."
-            leftSection={<IconSearch size={16} />}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <TextInput
-            placeholder="Station"
-            value={station}
-            onChange={(event) => {
-              setStation(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <TextInput
-            type="date"
-            value={startDate}
-            onChange={(event) => {
-              setStartDate(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <TextInput
-            type="date"
-            value={endDate}
-            onChange={(event) => {
-              setEndDate(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <TextInput
-            placeholder="Statut"
-            value={status}
-            onChange={(event) => {
-              setStatus((event.currentTarget.value as FuelPurchaseStatus | '') ?? '');
-              setPage(1);
-            }}
-          />
-        </Group>
-
-        <Table.ScrollContainer minWidth={1280} mt="md">
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Date</Table.Th>
-                <Table.Th>Conducteur</Table.Th>
-                <Table.Th>Station</Table.Th>
-                <Table.Th>Produit</Table.Th>
-                <Table.Th>Litres</Table.Th>
-                <Table.Th>Montant</Table.Th>
-                <Table.Th>Cashback</Table.Th>
-                <Table.Th>Reçu Total</Table.Th>
-                <Table.Th>Écart FlexMo</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th>Source</Table.Th>
-                <Table.Th>Reference</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {purchases.map((purchase) => (
-                <Table.Tr key={purchase.id}>
-                  <Table.Td>{formatDateTime(purchase.date)}</Table.Td>
-                  <Table.Td>
-                    {purchase.driver?._id ? (
-                      <Text component={Link} to={`/drivers/${purchase.driver._id}`}>
-                        {purchase.driver?.name || '-'}
-                      </Text>
-                    ) : (
-                      purchase.driver?.name || '-'
-                    )}
-                  </Table.Td>
-                  <Table.Td>{purchase.station || '-'}</Table.Td>
-                  <Table.Td>{purchase.product || '-'}</Table.Td>
-                  <Table.Td>{purchase.volume ?? purchase.liters ?? 0}</Table.Td>
-                  <Table.Td>{formatCurrency(purchase.totalAmount)}</Table.Td>
-                  <Table.Td>
-                    {formatCurrency(purchase.driverBonusAmount ?? purchase.driverCashback)}
-                  </Table.Td>
-                  <Table.Td>{formatCurrency(purchase.totalReceivedAmount ?? undefined)}</Table.Td>
-                  <Table.Td>{formatCurrency(purchase.flexmoSubsidyAmount ?? undefined)}</Table.Td>
-                  <Table.Td>
-                    <Badge color={badgeColorByStatus[purchase.status ?? 'pending']} variant="light">
-                      {purchase.status ?? 'pending'}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>{purchase.source || '-'}</Table.Td>
-                  <Table.Td>{purchase.reference || '-'}</Table.Td>
-                  <Table.Td>
-                    <Tooltip label="Voir le detail de l achat">
-                      <ActionIcon component={Link} to={`/fuel/${purchase.id}`} variant="subtle">
-                        <IconEye size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-              {purchases.length === 0 && !purchasesQuery.isLoading ? (
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <TableCard
+            minWidth={600}
+            loading={purchasesQuery.isLoading}
+            empty={purchases.length === 0}
+            emptyMessage="Aucun achat carburant trouvé."
+            error={purchasesQuery.isError ? 'Chargement des achats carburant impossible.' : null}
+            pagination={
+              pagination
+                ? {
+                    page: pagination.page,
+                    limit: pagination.limit,
+                    total: pagination.total,
+                    totalPages: pagination.totalPages,
+                    noun: 'achats',
+                    onChange: setPage,
+                  }
+                : undefined
+            }
+            toolbar={
+              <>
+                <TextInput
+                  aria-label="Rechercher un achat"
+                  placeholder="Station ou référence..."
+                  leftSection={<IconSearch size={16} />}
+                  w={220}
+                  value={search}
+                  onChange={(event) => {
+                    const { value } = event.currentTarget;
+                    resetPage(() => setSearch(value));
+                  }}
+                />
+                <TextInput
+                  aria-label="Filtrer par station"
+                  placeholder="Station"
+                  w={180}
+                  value={station}
+                  onChange={(event) => {
+                    const { value } = event.currentTarget;
+                    resetPage(() => setStation(value));
+                  }}
+                />
+                <Select
+                  aria-label="Filtrer par statut"
+                  placeholder="Tous les statuts"
+                  data={STATUS_OPTIONS}
+                  value={status || null}
+                  clearable
+                  w={170}
+                  onChange={(value) => resetPage(() => setStatus((value as FuelPurchaseStatus | null) ?? ''))}
+                />
+                <TextInput
+                  type="date"
+                  aria-label="Date de début"
+                  value={startDate}
+                  onChange={(event) => {
+                    const { value } = event.currentTarget;
+                    resetPage(() => setStartDate(value));
+                  }}
+                />
+                <TextInput
+                  type="date"
+                  aria-label="Date de fin"
+                  value={endDate}
+                  onChange={(event) => {
+                    const { value } = event.currentTarget;
+                    resetPage(() => setEndDate(value));
+                  }}
+                />
+              </>
+            }
+          >
+            <Table horizontalSpacing="sm">
+              <Table.Thead>
                 <Table.Tr>
-                  <Table.Td colSpan={13}>
-                    <Text c="dimmed">Aucun achat carburant trouve.</Text>
-                  </Table.Td>
+                  <Table.Th>Ticket / Date</Table.Th>
+                  <Table.Th>Station et conducteur</Table.Th>
+                  <Table.Th ta="right">Montant</Table.Th>
+                  <Table.Th ta="right" visibleFrom="xl">Reçu Total</Table.Th>
+                  <Table.Th ta="right">Écart FlexMo</Table.Th>
+                  <Table.Th>Statut</Table.Th>
                 </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+              </Table.Thead>
+              <Table.Tbody>
+                {purchases.map((purchase) => {
+                  const st = STATUS[purchase.status ?? 'pending'];
+                  return (
+                    <Table.Tr
+                      key={purchase.id}
+                      className={`fm-row-clickable${selected?.id === purchase.id ? ' fm-row-selected' : ''}`}
+                      onClick={() => setSelectedId(purchase.id)}
+                    >
+                      <Table.Td>
+                        <UnstyledButton
+                          fz="sm"
+                          fw={600}
+                          aria-pressed={selected?.id === purchase.id}
+                          onClick={() => setSelectedId(purchase.id)}
+                        >
+                          {purchase.reference || purchase.id.slice(-8)}
+                        </UnstyledButton>
+                        <Text size="xs" c="dimmed">
+                          {formatDateTime(purchase.date)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text fw={500} size="md">
+                          {purchase.station || '—'}
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                          {purchase.driver?.name || '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        <Text fw={600} size="md">
+                          {formatXof(purchase.totalAmount)}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {formatNumber(purchase.volume ?? purchase.liters ?? 0, 1)} L
+                        </Text>
+                      </Table.Td>
+                      <Table.Td ta="right" visibleFrom="xl">
+                        {formatXof(purchase.totalReceivedAmount)}
+                      </Table.Td>
+                      <Table.Td ta="right" fw={500} c={gapColor(purchase.flexmoSubsidyAmount)}>
+                        {formatSignedXof(purchase.flexmoSubsidyAmount)}
+                      </Table.Td>
+                      <Table.Td>
+                        <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </TableCard>
+        </Grid.Col>
 
-        {pagination ? (
-          <Group justify="space-between" mt="md">
-            <Text size="sm" c="dimmed">
-              Page {pagination.page} / {pagination.totalPages || 1} ({pagination.total} achats)
-            </Text>
-            <Pagination value={page} onChange={setPage} total={pagination.totalPages || 1} />
-          </Group>
-        ) : null}
-      </Card>
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          {selected ? <PurchasePanel purchase={selected} /> : null}
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }
 
+function PurchasePanel({ purchase }: { purchase: FuelPurchaseRecord }) {
+  const st = STATUS[purchase.status ?? 'pending'];
+  const liters = purchase.volume ?? purchase.liters ?? 0;
+
+  return (
+    <Stack gap="md">
+      <SectionCard
+        title={`Achat ${purchase.reference || purchase.id.slice(-8)}`}
+        description={[purchase.station, purchase.product, `${formatNumber(liters, 1)} L`].filter(Boolean).join(' · ')}
+        action={<StatusBadge tone={st.tone}>{st.label}</StatusBadge>}
+      >
+        <div className="fm-well">
+          <InfoList
+            rows={[
+              { label: 'Montant à la pompe', value: formatXof(purchase.totalAmount) },
+              { label: 'Reçu Total', value: formatXof(purchase.totalReceivedAmount) },
+              {
+                label: 'Cashback chauffeur',
+                value: formatXof(purchase.driverBonusAmount ?? purchase.driverCashback),
+              },
+              {
+                label: 'Écart FlexMo',
+                value: (
+                  <Text span inherit fw={600} c={gapColor(purchase.flexmoSubsidyAmount)}>
+                    {formatSignedXof(purchase.flexmoSubsidyAmount)}
+                  </Text>
+                ),
+              },
+              ...(purchase.source ? [{ label: 'Source', value: purchase.source }] : []),
+              ...(purchase.driver?._id
+                ? [
+                    {
+                      label: 'Conducteur',
+                      value: (
+                        <Anchor component={Link} to={`/drivers/${purchase.driver._id}`} size="sm">
+                          {purchase.driver.name || '—'}
+                        </Anchor>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
+        <Button component={Link} to={`/fuel/${purchase.id}`} variant="default" fullWidth mt="md">
+          Voir le détail complet
+        </Button>
+      </SectionCard>
+      <FuelLedgerCard purchaseId={purchase.id} />
+    </Stack>
+  );
+}

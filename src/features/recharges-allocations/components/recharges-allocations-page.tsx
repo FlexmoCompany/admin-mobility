@@ -6,17 +6,13 @@ import {
   Anchor,
   Badge,
   Button,
-  Card,
   Group,
-  Pagination,
   Select,
-  SimpleGrid,
   Stack,
   Table,
   Tabs,
   Text,
   TextInput,
-  Title,
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -28,6 +24,12 @@ import {
   IconSearch,
   IconWallet,
 } from '@tabler/icons-react';
+
+import { formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import {
   getRechargeAllocationSummary,
@@ -48,15 +50,7 @@ type TabKey = 'recharges' | 'allocations';
 
 const PAGE_SIZE = 20;
 
-const money = (value?: number | null) =>
-  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 })
-    .format(value ?? 0)
-    .replace(/ /g, ' ');
-
-const dateTime = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : '—';
+const money = (value?: number | null) => formatXof(value ?? 0);
 
 export const rechargeStatusLabel: Record<RechargeStatus, { label: string; color: string }> = {
   successful: { label: 'Payée', color: 'green' },
@@ -105,13 +99,18 @@ const allocationStatusOptions = (Object.keys(allocationStatusLabel) as Allocatio
 }));
 const sourceOptions = Object.entries(allocationSourceLabel).map(([value, label]) => ({ value, label }));
 
-function StatusBadge({ map, status }: { map: Record<string, { label: string; color: string }>; status: string }) {
+const toneByColor: Record<string, Tone> = {
+  green: 'success',
+  yellow: 'warning',
+  orange: 'warning',
+  red: 'error',
+  blue: 'info',
+  gray: 'neutral',
+};
+
+function LineStatus({ map, status }: { map: Record<string, { label: string; color: string }>; status: string }) {
   const s = map[status] ?? { label: status, color: 'gray' };
-  return (
-    <Badge color={s.color} variant="light">
-      {s.label}
-    </Badge>
-  );
+  return <StatusBadge tone={toneByColor[s.color] ?? 'neutral'}>{s.label}</StatusBadge>;
 }
 
 function DriverCell({ driver }: { driver: DriverRef | null }) {
@@ -219,13 +218,13 @@ function FilterBar({
 
 function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpenAllocation: (id: string) => void }) {
   return (
-    <Table striped highlightOnHover data-testid="recharges-table">
+    <Table data-testid="recharges-table">
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Date</Table.Th>
           <Table.Th>Référence Wave</Table.Th>
           <Table.Th>Chauffeur</Table.Th>
-          <Table.Th>Montant</Table.Th>
+          <Table.Th ta="right">Montant</Table.Th>
           <Table.Th>Paiement</Table.Th>
           <Table.Th>Allocation liée</Table.Th>
         </Table.Tr>
@@ -233,7 +232,7 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
       <Table.Tbody>
         {rows.map((r) => (
           <Table.Tr key={r.id}>
-            <Table.Td>{dateTime(r.createdAt)}</Table.Td>
+            <Table.Td>{formatDateTime(r.createdAt)}</Table.Td>
             <Table.Td>
               <Text size="sm" ff="monospace">
                 {r.reference ?? r.id}
@@ -242,7 +241,7 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
             <Table.Td>
               <DriverCell driver={r.driver} />
             </Table.Td>
-            <Table.Td>
+            <Table.Td ta="right">
               <Text size="sm" fw={600}>
                 {money(r.amount)}
               </Text>
@@ -255,7 +254,7 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
             <Table.Td>
               <Tooltip label={r.failure} disabled={!r.failure}>
                 <span>
-                  <StatusBadge map={rechargeStatusLabel} status={r.status} />
+                  <LineStatus map={rechargeStatusLabel} status={r.status} />
                 </span>
               </Tooltip>
             </Table.Td>
@@ -266,7 +265,7 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
                   onOpen={() => onOpenAllocation(r.allocation!.id)}
                   title={
                     <Group gap={6} wrap="nowrap">
-                      <StatusBadge map={allocationStatusLabel} status={r.allocation.status} />
+                      <LineStatus map={allocationStatusLabel} status={r.allocation.status} />
                       <Text size="sm" fw={600}>
                         {money(r.allocation.amount)}
                       </Text>
@@ -275,7 +274,7 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
                   subtitle={
                     r.allocation.bonusAmount
                       ? `dont ${money(r.allocation.bonusAmount)} de bonus de bienvenue`
-                      : dateTime(r.allocation.processedAt ?? r.allocation.scheduledFor)
+                      : formatDateTime(r.allocation.processedAt ?? r.allocation.scheduledFor)
                   }
                 />
               ) : r.link === 'missing' ? (
@@ -295,13 +294,13 @@ function RechargesTable({ rows, onOpenAllocation }: { rows: RechargeRow[]; onOpe
 
 function AllocationsTable({ rows, onOpenRecharge }: { rows: AllocationRow[]; onOpenRecharge: (id: string) => void }) {
   return (
-    <Table striped highlightOnHover data-testid="allocations-table">
+    <Table data-testid="allocations-table">
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Date</Table.Th>
           <Table.Th>Origine</Table.Th>
           <Table.Th>Chauffeur</Table.Th>
-          <Table.Th>Montant</Table.Th>
+          <Table.Th ta="right">Montant</Table.Th>
           <Table.Th>TotalEnergies</Table.Th>
           <Table.Th>Recharge liée</Table.Th>
           <Table.Th />
@@ -310,7 +309,7 @@ function AllocationsTable({ rows, onOpenRecharge }: { rows: AllocationRow[]; onO
       <Table.Tbody>
         {rows.map((a) => (
           <Table.Tr key={a.id}>
-            <Table.Td>{dateTime(a.createdAt)}</Table.Td>
+            <Table.Td>{formatDateTime(a.createdAt)}</Table.Td>
             <Table.Td>
               <Badge variant="outline" color="gray">
                 {allocationSourceLabel[a.source] ?? a.source}
@@ -319,7 +318,7 @@ function AllocationsTable({ rows, onOpenRecharge }: { rows: AllocationRow[]; onO
             <Table.Td>
               <DriverCell driver={a.driver} />
             </Table.Td>
-            <Table.Td>
+            <Table.Td ta="right">
               <Text size="sm" fw={600}>
                 {money(a.amount)}
               </Text>
@@ -332,16 +331,16 @@ function AllocationsTable({ rows, onOpenRecharge }: { rows: AllocationRow[]; onO
             <Table.Td>
               <Tooltip label={a.lastError} disabled={!a.lastError} multiline w={320}>
                 <span>
-                  <StatusBadge map={allocationStatusLabel} status={a.status} />
+                  <LineStatus map={allocationStatusLabel} status={a.status} />
                 </span>
               </Tooltip>
               <Text size="xs" c="dimmed" mt={2}>
                 {a.status === 'queued'
-                  ? `prévue ${dateTime(a.scheduledFor)}`
+                  ? `prévue ${formatDateTime(a.scheduledFor)}`
                   : a.processedAt
-                    ? dateTime(a.processedAt)
+                    ? formatDateTime(a.processedAt)
                     : a.attempts
-                      ? `${a.attempts} tentative(s)`
+                      ? `${formatNumber(a.attempts)} tentative(s)`
                       : ''}
               </Text>
             </Table.Td>
@@ -352,13 +351,13 @@ function AllocationsTable({ rows, onOpenRecharge }: { rows: AllocationRow[]; onO
                   onOpen={() => onOpenRecharge(a.recharge!.id)}
                   title={
                     <Group gap={6} wrap="nowrap">
-                      <StatusBadge map={rechargeStatusLabel} status={a.recharge.status} />
+                      <LineStatus map={rechargeStatusLabel} status={a.recharge.status} />
                       <Text size="sm" fw={600}>
                         {money(a.recharge.amount)}
                       </Text>
                     </Group>
                   }
-                  subtitle={a.recharge.reference ?? dateTime(a.recharge.createdAt)}
+                  subtitle={a.recharge.reference ?? formatDateTime(a.recharge.createdAt)}
                 />
               ) : a.link === 'missing' ? (
                 <Anomaly>Recharge introuvable</Anomaly>
@@ -390,58 +389,40 @@ function SummaryCards() {
   const r = s?.recharges ?? {};
   const a = s?.allocations ?? {};
   const anomalies = (s?.anomalies.rechargesWithoutAllocation ?? 0) + (s?.anomalies.allocationsWithoutRecharge ?? 0);
+  const count = (value: number) => (s ? formatNumber(value) : '—');
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md" data-testid="ra-summary">
-      <Card withBorder radius="md" padding="lg">
-        <Text size="xs" c="dimmed" fw={700}>
-          Recharges Wave payées
-        </Text>
-        <Text fw={800} size="xl" mt={4}>
-          {money(r.successful?.amount)}
-        </Text>
-        <Text size="xs" c="dimmed" mt={8}>
-          {r.successful?.count ?? 0} recharge(s) · {(r.pending?.count ?? 0) + (r.processing?.count ?? 0)} en attente ·{' '}
-          {r.failed?.count ?? 0} échouée(s)
-        </Text>
-      </Card>
-      <Card withBorder radius="md" padding="lg">
-        <Text size="xs" c="dimmed" fw={700}>
-          Allocations TotalEnergies faites
-        </Text>
-        <Text fw={800} size="xl" mt={4}>
-          {money(a.success?.amount)}
-        </Text>
-        <Text size="xs" c="dimmed" mt={8}>
-          {a.success?.count ?? 0} allocation(s), bonus compris
-        </Text>
-      </Card>
-      <Card withBorder radius="md" padding="lg">
-        <Text size="xs" c="dimmed" fw={700}>
-          Allocations programmées / échouées
-        </Text>
-        <Group gap="xs" mt={4} align="baseline">
-          <Text fw={800} size="xl">
-            {(a.queued?.count ?? 0) + (a.processing?.count ?? 0)}
-          </Text>
-          <Text c="dimmed">/</Text>
-          <Text fw={800} size="xl" c={a.failed?.count ? 'red' : undefined}>
-            {a.failed?.count ?? 0}
-          </Text>
-        </Group>
-      </Card>
-      <Card withBorder radius="md" padding="lg" style={anomalies ? { borderColor: 'var(--mantine-color-red-6)' } : undefined}>
-        <Text size="xs" c="dimmed" fw={700}>
-          Lignes sans contrepartie
-        </Text>
-        <Text fw={800} size="xl" mt={4} c={anomalies ? 'red' : 'green'}>
-          {anomalies}
-        </Text>
-        <Text size="xs" c="dimmed" mt={8}>
-          {s?.anomalies.rechargesWithoutAllocation ?? 0} recharge(s) sans allocation ·{' '}
-          {s?.anomalies.allocationsWithoutRecharge ?? 0} allocation(s) sans recharge
-        </Text>
-      </Card>
-    </SimpleGrid>
+    <div data-testid="ra-summary">
+      <KpiGrid>
+        <KpiCard
+          label="Recharges Wave payées"
+          value={s ? money(r.successful?.amount) : '—'}
+          hint={`${formatNumber(r.successful?.count ?? 0)} recharge(s) · ${formatNumber((r.pending?.count ?? 0) + (r.processing?.count ?? 0))} en attente · ${formatNumber(r.failed?.count ?? 0)} échouée(s)`}
+        />
+        <KpiCard
+          label="Allocations TotalEnergies faites"
+          value={s ? money(a.success?.amount) : '—'}
+          hint={`${formatNumber(a.success?.count ?? 0)} allocation(s), bonus compris`}
+        />
+        <KpiCard
+          label="Allocations programmées / échouées"
+          value={
+            <>
+              {count((a.queued?.count ?? 0) + (a.processing?.count ?? 0))}
+              {' / '}
+              <Text span inherit c={a.failed?.count ? 'var(--fm-error-text)' : undefined}>
+                {count(a.failed?.count ?? 0)}
+              </Text>
+            </>
+          }
+        />
+        <KpiCard
+          label="Lignes sans contrepartie"
+          value={count(anomalies)}
+          tone={!s ? 'neutral' : anomalies ? 'error' : 'success'}
+          hint={`${formatNumber(s?.anomalies.rechargesWithoutAllocation ?? 0)} recharge(s) sans allocation · ${formatNumber(s?.anomalies.allocationsWithoutRecharge ?? 0)} allocation(s) sans recharge`}
+        />
+      </KpiGrid>
+    </div>
   );
 }
 
@@ -494,30 +475,30 @@ export function RechargesAllocationsPage() {
 
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>Rechargement &amp; Allocations</Title>
-        <Text c="dimmed" mt={4}>
-          Chaque recharge Wave payée crée une allocation sur la carte TotalEnergies du chauffeur. Cliquez sur la ligne
-          liée pour passer de l'une à l'autre.
-        </Text>
-      </div>
+      <PageHeader title="Rechargement & Allocations" context="Finance" />
+
+      <Text size="sm" c="dimmed">
+        Chaque recharge Wave payée crée une allocation sur la carte TotalEnergies du chauffeur. Cliquez sur la ligne
+        liée pour passer de l'une à l'autre.
+      </Text>
 
       <SummaryCards />
 
-      <Card withBorder radius="md" padding="lg">
-        <Tabs value={tab} onChange={(v) => v && go(v as TabKey)} keepMounted={false}>
-          <Tabs.List mb="md">
-            <Tabs.Tab value="recharges" leftSection={<IconWallet size={16} />}>
-              Rechargement (Wave)
-            </Tabs.Tab>
-            <Tabs.Tab value="allocations" leftSection={<IconCreditCard size={16} />}>
-              Allocation (TotalEnergies)
-            </Tabs.Tab>
-          </Tabs.List>
+      <Tabs value={tab} onChange={(v) => v && go(v as TabKey)} keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="recharges" leftSection={<IconWallet size={16} />}>
+            Rechargement (Wave)
+          </Tabs.Tab>
+          <Tabs.Tab value="allocations" leftSection={<IconCreditCard size={16} />}>
+            Allocation (TotalEnergies)
+          </Tabs.Tab>
+        </Tabs.List>
 
-          <Stack gap="md">
-            {focusId ? (
-              <Alert color="blue" variant="light" data-testid="focus-banner">
+        <TableCard
+          minWidth={980}
+          toolbar={
+            focusId ? (
+              <Alert color="blue" variant="light" data-testid="focus-banner" style={{ flex: 1 }}>
                 <Group justify="space-between" wrap="nowrap">
                   <Text size="sm">
                     {tab === 'recharges' ? 'Recharge liée à l’allocation sélectionnée.' : 'Allocation liée à la recharge sélectionnée.'}
@@ -529,43 +510,36 @@ export function RechargesAllocationsPage() {
               </Alert>
             ) : (
               <FilterBar tab={tab} filters={current} onChange={updateFilters} />
-            )}
-
-            {listQuery.isError ? (
-              <Alert color="red" icon={<IconAlertTriangle size={18} />} title="Données indisponibles">
-                {listQuery.error instanceof Error ? listQuery.error.message : 'finance-service injoignable.'}
-              </Alert>
-            ) : null}
-
-            <Table.ScrollContainer minWidth={980}>
-              {tab === 'recharges' ? (
-                <RechargesTable rows={items as RechargeRow[]} onOpenAllocation={(id) => go('allocations', id)} />
-              ) : (
-                <AllocationsTable rows={items as AllocationRow[]} onOpenRecharge={(id) => go('recharges', id)} />
-              )}
-            </Table.ScrollContainer>
-
-            {items.length === 0 && !listQuery.isLoading && !listQuery.isError ? (
-              <Text c="dimmed" ta="center" py="lg">
-                Aucune ligne pour ces filtres.
-              </Text>
-            ) : null}
-
-            {pagination && pagination.totalPages > 1 && !focusId ? (
-              <Group justify="space-between">
-                <Text size="sm" c="dimmed">
-                  {pagination.total} ligne(s)
-                </Text>
-                <Pagination
-                  total={pagination.totalPages}
-                  value={pagination.page}
-                  onChange={(page) => setPages((p) => ({ ...p, [tab]: page }))}
-                />
-              </Group>
-            ) : null}
-          </Stack>
-        </Tabs>
-      </Card>
+            )
+          }
+          loading={listQuery.isLoading}
+          empty={items.length === 0 && !listQuery.isError}
+          emptyMessage="Aucune ligne pour ces filtres."
+          error={
+            listQuery.isError
+              ? `Données indisponibles : ${listQuery.error instanceof Error ? listQuery.error.message : 'finance-service injoignable.'}`
+              : null
+          }
+          pagination={
+            pagination && !focusId
+              ? {
+                  page: pagination.page,
+                  limit: pagination.limit,
+                  total: pagination.total,
+                  totalPages: pagination.totalPages,
+                  noun: 'lignes',
+                  onChange: (page) => setPages((p) => ({ ...p, [tab]: page })),
+                }
+              : undefined
+          }
+        >
+          {tab === 'recharges' ? (
+            <RechargesTable rows={items as RechargeRow[]} onOpenAllocation={(id) => go('allocations', id)} />
+          ) : (
+            <AllocationsTable rows={items as AllocationRow[]} onOpenRecharge={(id) => go('recharges', id)} />
+          )}
+        </TableCard>
+      </Tabs>
     </Stack>
   );
 }

@@ -35,11 +35,11 @@ export type AppRouteKey =
   | 'campaigns'
   | 'penalties'
   | 'admins'
-  | 'mobility-config'
+  | 'settings'
   | 'ab-test'
   | 'app-versions';
 
-export type NavSection = 'pilotage' | 'operations' | 'finance' | 'app' | 'admin';
+export type NavSection = 'pilotage' | 'operations' | 'finance' | 'app' | 'systeme';
 
 /** Rubriques de la barre latérale, dans l'ordre d'affichage. */
 export const NAV_SECTIONS: { key: NavSection; label: string }[] = [
@@ -47,7 +47,7 @@ export const NAV_SECTIONS: { key: NavSection; label: string }[] = [
   { key: 'operations', label: 'Opérations' },
   { key: 'finance', label: 'Finance' },
   { key: 'app', label: 'App chauffeur' },
-  { key: 'admin', label: 'Administration' },
+  { key: 'systeme', label: 'Système' },
 ];
 
 export interface NavItem {
@@ -104,7 +104,7 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
   {
     key: 'cards-balances',
     section: 'operations',
-    label: 'Cartes et soldes',
+    label: 'Cartes & soldes',
     href: '/cards-balances',
     description: 'Cartes, soldes et mouvements',
     icon: CreditCard,
@@ -120,7 +120,7 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
   {
     key: 'recharges-allocations',
     section: 'finance',
-    label: 'Recharges & allocations',
+    label: 'Flux & recharges',
     href: '/recharges-allocations',
     description: 'Recharges Wave et allocations TotalEnergies liées',
     icon: ArrowLeftRight,
@@ -128,10 +128,19 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
   {
     key: 'collectors',
     section: 'finance',
-    label: 'Stands & collecteurs',
+    label: 'Agents terrain',
     href: '/collectors',
-    description: 'Caisses espèces des stands en gare',
+    description: 'Recruteurs, collecteurs, mixtes et caisses stand',
     icon: Store,
+  },
+  {
+    key: 'penalties',
+    section: 'finance',
+    label: 'Pénalités',
+    href: '/penalties',
+    description: 'Inactivité : désactiver et restituer',
+    icon: Undo2,
+    superadminOnly: true,
   },
   {
     key: 'treasury',
@@ -168,30 +177,20 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
     superadminOnly: true,
   },
   {
-    key: 'penalties',
-    section: 'finance',
-    label: 'Pénalités',
-    href: '/penalties',
-    description: 'Inactivité : désactiver et restituer',
-    icon: Undo2,
-    superadminOnly: true,
+    key: 'settings',
+    section: 'systeme',
+    label: 'Paramètres',
+    href: '/settings',
+    description: 'Territoire, config Mobility et référentiels',
+    icon: Settings2,
   },
   {
     key: 'admins',
-    section: 'admin',
+    section: 'systeme',
     label: 'Admins',
     href: '/admins',
     description: 'Gestion des comptes admin',
     icon: Users,
-    superadminOnly: true,
-  },
-  {
-    key: 'mobility-config',
-    section: 'app',
-    label: 'Config Mobility',
-    href: '/mobility-config',
-    description: 'Cashback, paliers, parrainage',
-    icon: Settings2,
     superadminOnly: true,
   },
   {

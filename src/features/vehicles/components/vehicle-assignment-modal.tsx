@@ -48,7 +48,7 @@ export function VehicleAssignmentModal({
     <Modal opened={opened} onClose={onClose} title="Affectation conducteur" centered>
       <Stack>
         <Text c="dimmed" size="sm">
-          Selectionne un conducteur pour lier ce vehicule.
+          Sélectionne un conducteur pour lier ce véhicule.
         </Text>
         <Select
           label="Conducteur"
@@ -63,7 +63,7 @@ export function VehicleAssignmentModal({
           </Button>
           <Group>
             <Button
-              variant="default"
+              variant="light"
               color="red"
               onClick={() => void onUnassign()}
               disabled={!currentDriverId}

@@ -3,31 +3,33 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
-  Badge,
   Button,
-  Card,
   Group,
-  Modal,
-  Pagination,
+  Menu,
   Select,
   Stack,
   Table,
   Text,
   TextInput,
-  Tooltip,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconCreditCard,
+  IconDots,
   IconEdit,
-  IconEye,
   IconKey,
   IconPlus,
   IconSearch,
   IconUserCheck,
   IconUserOff,
 } from '@tabler/icons-react';
+
+import { formatDate, formatNumber } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { listPartners } from '@/features/partners/api/partners-api';
 import type { PartnerCompany } from '@/features/partners/types';
@@ -49,6 +51,7 @@ import type {
   FuelCardStatus,
   UpdateDriverPayload,
 } from '../types';
+import { labelVehicleType } from '../types';
 
 const statusFilterOptions = [
   {value: '', label: 'Tous les statuts'},
@@ -57,28 +60,22 @@ const statusFilterOptions = [
   {value: 'suspended', label: 'Suspendu'},
 ];
 
-const badgeColorByStatus: Record<DriverStatus, string> = {
-  active: 'green',
-  inactive: 'gray',
-  suspended: 'red',
+const toneByStatus: Record<DriverStatus, Tone> = {
+  active: 'success',
+  inactive: 'neutral',
+  suspended: 'error',
 };
 
-const badgeColorByFuelCardStatus: Record<FuelCardStatus, string> = {
-  active: 'green',
-  inactive: 'gray',
+const labelByStatus: Record<DriverStatus, string> = {
+  active: 'Actif',
+  inactive: 'Inactif',
+  suspended: 'Suspendu',
 };
 
 type ConfirmAction =
   | {type: 'status'; driver: DriverRecord; nextStatus: DriverStatus}
   | {type: 'fuelCard'; driver: DriverRecord; nextStatus: FuelCardStatus}
   | {type: 'resetPin'; driver: DriverRecord};
-
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {
-        dateStyle: 'medium',
-      }).format(new Date(value))
-    : '-';
 
 const buildDriverName = (driver: DriverRecord) =>
   [driver.firstName, driver.lastName].filter(Boolean).join(' ') || 'Conducteur sans nom';
@@ -100,12 +97,12 @@ const describeConfirmAction = (action: ConfirmAction | null) => {
 
   if (action.type === 'status') {
     return {
-      title: action.nextStatus === 'suspended' ? 'Suspendre le conducteur' : 'Reactiver le conducteur',
+      title: action.nextStatus === 'suspended' ? 'Suspendre le conducteur' : 'Réactiver le conducteur',
       body:
         action.nextStatus === 'suspended'
           ? 'Le conducteur ne pourra plus se connecter tant que son statut restera suspendu.'
-          : 'Le conducteur retrouvera immediatement son acces au service.',
-      confirmLabel: action.nextStatus === 'suspended' ? 'Suspendre' : 'Reactiver',
+          : 'Le conducteur retrouvera immédiatement son accès au service.',
+      confirmLabel: action.nextStatus === 'suspended' ? 'Suspendre' : 'Réactiver',
     };
   }
 
@@ -114,19 +111,19 @@ const describeConfirmAction = (action: ConfirmAction | null) => {
       title:
         action.nextStatus === 'active'
           ? 'Activer la carte carburant'
-          : 'Desactiver la carte carburant',
+          : 'Désactiver la carte carburant',
       body:
         action.nextStatus === 'active'
-          ? 'La carte carburant deviendra disponible pour les operations du conducteur.'
-          : 'La carte carburant sera indisponible jusqu a une nouvelle activation.',
-      confirmLabel: action.nextStatus === 'active' ? 'Activer' : 'Desactiver',
+          ? 'La carte carburant deviendra disponible pour les opérations du conducteur.'
+          : 'La carte carburant sera indisponible jusqu’à une nouvelle activation.',
+      confirmLabel: action.nextStatus === 'active' ? 'Activer' : 'Désactiver',
     };
   }
 
   return {
-    title: 'Reinitialiser le code PIN',
-    body: 'Un nouveau code PIN a 4 chiffres sera genere pour ce conducteur.',
-    confirmLabel: 'Reinitialiser',
+    title: 'Réinitialiser le code PIN',
+    body: 'Un nouveau code PIN à 4 chiffres sera généré pour ce conducteur.',
+    confirmLabel: 'Réinitialiser',
   };
 };
 
@@ -192,7 +189,7 @@ export function DriversPage() {
     mutationFn: async (payload: CreateDriverPayload) => {
       const response = await createDriver(payload);
       if (!response.success) {
-        throw new Error(response.message || 'Creation conducteur impossible.');
+        throw new Error(response.message || 'Création conducteur impossible.');
       }
 
       return response;
@@ -202,17 +199,17 @@ export function DriversPage() {
       setSelectedDriver(null);
       notifications.show({
         color: 'green',
-        title: 'Conducteur cree',
-        message: response.message || 'Le conducteur a bien ete cree.',
+        title: 'Conducteur créé',
+        message: response.message || 'Le conducteur a bien été créé.',
       });
       refreshDrivers();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Creation impossible',
+        title: 'Création impossible',
         message:
-          error instanceof Error ? error.message : 'Le conducteur n a pas pu etre cree.',
+          error instanceof Error ? error.message : 'Le conducteur n’a pas pu être créé.',
       });
     },
   });
@@ -227,7 +224,7 @@ export function DriversPage() {
     }) => {
       const response = await updateDriver(driverId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour conducteur impossible.');
+        throw new Error(response.message || 'Mise à jour conducteur impossible.');
       }
 
       return response;
@@ -237,17 +234,17 @@ export function DriversPage() {
       setSelectedDriver(null);
       notifications.show({
         color: 'green',
-        title: 'Conducteur mis a jour',
-        message: response.message || 'Les informations du conducteur ont ete mises a jour.',
+        title: 'Conducteur mis à jour',
+        message: response.message || 'Les informations du conducteur ont été mises à jour.',
       });
       refreshDrivers();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
+        title: 'Mise à jour impossible',
         message:
-          error instanceof Error ? error.message : 'La mise a jour du conducteur a echoue.',
+          error instanceof Error ? error.message : 'La mise à jour du conducteur a échoué.',
       });
     },
   });
@@ -271,8 +268,8 @@ export function DriversPage() {
       setConfirmAction(null);
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut du conducteur a ete modifie.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut du conducteur a été modifié.',
       });
       refreshDrivers();
     },
@@ -280,7 +277,7 @@ export function DriversPage() {
       notifications.show({
         color: 'red',
         title: 'Action impossible',
-        message: error instanceof Error ? error.message : 'Le statut n a pas pu etre modifie.',
+        message: error instanceof Error ? error.message : 'Le statut n’a pas pu être modifié.',
       });
     },
   });
@@ -304,8 +301,8 @@ export function DriversPage() {
       setConfirmAction(null);
       notifications.show({
         color: 'green',
-        title: 'Carte carburant mise a jour',
-        message: response.message || 'Le statut de la carte carburant a ete modifie.',
+        title: 'Carte carburant mise à jour',
+        message: response.message || 'Le statut de la carte carburant a été modifié.',
       });
       refreshDrivers();
     },
@@ -314,7 +311,7 @@ export function DriversPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'Le statut de la carte carburant a echoue.',
+          error instanceof Error ? error.message : 'Le statut de la carte carburant a échoué.',
       });
     },
   });
@@ -323,7 +320,7 @@ export function DriversPage() {
     mutationFn: async (driverId: string) => {
       const response = await resetDriverPin(driverId);
       if (!response.success) {
-        throw new Error(response.message || 'Reinitialisation du code PIN impossible.');
+        throw new Error(response.message || 'Réinitialisation du code PIN impossible.');
       }
 
       return response;
@@ -334,10 +331,10 @@ export function DriversPage() {
         response.data && 'pinCode' in response.data ? response.data.pinCode : undefined;
       notifications.show({
         color: 'green',
-        title: 'Code PIN reinitialise',
+        title: 'Code PIN réinitialisé',
         message: pinCode
           ? `Nouveau code PIN: ${pinCode}`
-          : response.message || 'Un nouveau code PIN a ete genere.',
+          : response.message || 'Un nouveau code PIN a été généré.',
       });
     },
     onError: (error) => {
@@ -345,7 +342,7 @@ export function DriversPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'Le code PIN n a pas pu etre reinitialise.',
+          error instanceof Error ? error.message : 'Le code PIN n’a pas pu être réinitialisé.',
       });
     },
   });
@@ -419,65 +416,55 @@ export function DriversPage() {
   const isConfirming =
     statusMutation.isPending || fuelCardMutation.isPending || resetPinMutation.isPending;
 
+  const stats = statsQuery.data;
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-            Operations conducteurs
-          </Text>
-          <Title order={2}>Gestion des conducteurs</Title>
-          <Text c="dimmed" mt="sm">
-            Creation, suivi detaille, suspension logique et gestion de la carte carburant.
-          </Text>
-        </div>
-        <Button leftSection={<IconPlus size={16} />} onClick={openCreateModal}>
-          Creer un conducteur
-        </Button>
-      </Group>
+      <PageHeader
+        title="Conducteurs Mobility Pay"
+        context="Opérations flotte"
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={openCreateModal}>
+            Nouveau conducteur
+          </Button>
+        }
+      />
 
-      <Group grow>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Total conducteurs
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {statsQuery.data?.totalDrivers ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Actifs
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {statsQuery.data?.activeDrivers ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Nouvelles inscriptions
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {statsQuery.data?.newDrivers ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cartes actives
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {statsQuery.data?.activeFuelCards ?? 0}
-          </Text>
-        </Card>
-      </Group>
+      <KpiGrid>
+        <KpiCard
+          label="Conducteurs actifs"
+          value={formatNumber(stats?.activeDrivers)}
+          hint={stats ? `sur ${formatNumber(stats.totalDrivers)} conducteurs` : undefined}
+        />
+        <KpiCard label="Nouvelles inscriptions" value={formatNumber(stats?.newDrivers)} tone="info" />
+        <KpiCard label="Cartes actives" value={formatNumber(stats?.activeFuelCards)} tone="success" />
+        <KpiCard
+          label="Taux d'adoption"
+          value={stats ? `${formatNumber(stats.adoptionRate, 1)} %` : '—'}
+        />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Group grow align="flex-end">
+      <TableCard
+        minWidth={960}
+        loading={driversQuery.isLoading}
+        empty={rows.length === 0}
+        emptyMessage="Aucun conducteur ne correspond aux filtres en cours."
+        error={driversQuery.isError ? 'Chargement des conducteurs impossible.' : null}
+        pagination={{
+          page: pagination?.page ?? page,
+          limit: pagination?.limit ?? 10,
+          total: pagination?.total ?? 0,
+          totalPages: pagination?.totalPages ?? 1,
+          noun: 'conducteurs',
+          onChange: setPage,
+        }}
+        toolbar={
+          <>
             <TextInput
-              label="Recherche"
-              placeholder="Nom, reference, email, telephone"
+              aria-label="Rechercher un conducteur"
+              placeholder="Nom, référence, email, téléphone"
               leftSection={<IconSearch size={16} />}
+              w={300}
               value={searchTerm}
               onChange={(event) => {
                 setSearchTerm(event.currentTarget.value);
@@ -485,179 +472,129 @@ export function DriversPage() {
               }}
             />
             <Select
-              label="Statut"
+              aria-label="Filtrer par statut"
               data={statusFilterOptions}
               value={status}
+              w={180}
               onChange={(value) => {
                 setStatus((value as DriverStatus | null) ?? '');
                 setPage(1);
               }}
             />
             <Select
-              label="Partenaire"
+              aria-label="Filtrer par partenaire"
               data={partnerOptions}
               value={companyRef}
+              w={240}
               onChange={(value) => {
                 setCompanyRef(value ?? '');
                 setPage(1);
               }}
               searchable
             />
-          </Group>
+          </>
+        }
+      >
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Conducteur</Table.Th>
+              <Table.Th>Partenaire</Table.Th>
+              <Table.Th>Véhicule</Table.Th>
+              <Table.Th>Carte Total</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th>Inscription</Table.Th>
+              <Table.Th ta="right">Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((driver) => {
+              const fuelCardStatus = getFuelCardStatus(driver);
+              const nextDriverStatus: DriverStatus =
+                driver.status === 'suspended' ? 'active' : 'suspended';
+              const nextFuelCardStatus: FuelCardStatus =
+                fuelCardStatus === 'active' ? 'inactive' : 'active';
+              const driverStatus = driver.status ?? 'inactive';
+              const plate = driver.assignedVehicle?.licensePlate;
 
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Conducteur</Table.Th>
-                <Table.Th>Reference</Table.Th>
-                <Table.Th>Partenaire</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th>Carte carburant</Table.Th>
-                <Table.Th>Creation</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {rows.map((driver) => {
-                const fuelCardStatus = getFuelCardStatus(driver);
-                const nextDriverStatus: DriverStatus =
-                  driver.status === 'suspended' ? 'active' : 'suspended';
-                const nextFuelCardStatus: FuelCardStatus =
-                  fuelCardStatus === 'active' ? 'inactive' : 'active';
-
-                return (
-                  <Table.Tr key={driver._id}>
-                    <Table.Td>
-                      <Stack gap={0}>
-                        <Text fw={600}>{buildDriverName(driver)}</Text>
-                        <Text size="sm" c="dimmed">
-                          {driver.phoneNumber || driver.email || '-'}
-                        </Text>
-                      </Stack>
-                    </Table.Td>
-                    <Table.Td>{driver.reference || '-'}</Table.Td>
-                    <Table.Td>{buildPartnerName(driver.company)}</Table.Td>
-                    <Table.Td>
-                      <Badge color={badgeColorByStatus[driver.status ?? 'inactive']} variant="light">
-                        {driver.status ?? 'inactive'}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        color={badgeColorByFuelCardStatus[fuelCardStatus]}
-                        variant="light"
-                      >
-                        {fuelCardStatus}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{formatDate(driver.createdAt)}</Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" wrap="nowrap">
-                        <Tooltip label="Voir les informations detaillees du conducteur">
-                          <ActionIcon
-                            variant="light"
-                            color="blue"
-                            onClick={() => navigate(`/drivers/${driver._id}`)}
-                            aria-label="Voir le detail"
-                          >
-                            <IconEye size={16} />
+              return (
+                <Table.Tr key={driver._id}>
+                  <Table.Td>
+                    <Text fw={500} size="md">
+                      {buildDriverName(driver)}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {driver.phoneNumber || driver.email || '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{buildPartnerName(driver.company)}</Table.Td>
+                  <Table.Td>
+                    {plate ?? (driver.vehicleType ? labelVehicleType(driver.vehicleType) : '—')}
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c={fuelCardStatus === 'active' ? undefined : 'var(--fm-warning-text)'}>
+                      {fuelCardStatus === 'active' ? 'Active' : 'Non activée'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge tone={toneByStatus[driverStatus]}>{labelByStatus[driverStatus]}</StatusBadge>
+                  </Table.Td>
+                  <Table.Td>{formatDate(driver.createdAt)}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap" justify="flex-end">
+                      <Button size="xs" variant="default" onClick={() => navigate(`/drivers/${driver._id}`)}>
+                        Fiche
+                      </Button>
+                      <Menu position="bottom-end" width={230}>
+                        <Menu.Target>
+                          <ActionIcon variant="subtle" color="gray" aria-label="Autres actions">
+                            <IconDots size={16} />
                           </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Modifier l'identite, le partenaire ou le statut">
-                          <ActionIcon
-                            variant="light"
-                            color="gray"
-                            onClick={() => openEditModal(driver)}
-                            aria-label="Modifier le conducteur"
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item leftSection={<IconEdit size={15} />} onClick={() => openEditModal(driver)}>
+                            Modifier
+                          </Menu.Item>
+                          <Menu.Item
+                            leftSection={<IconCreditCard size={15} />}
+                            onClick={() =>
+                              setConfirmAction({type: 'fuelCard', driver, nextStatus: nextFuelCardStatus})
+                            }
                           >
-                            <IconEdit size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip
-                          label={
-                            nextDriverStatus === 'suspended'
-                              ? 'Suspendre l acces du conducteur'
-                              : 'Reactiver l acces du conducteur'
-                          }
-                        >
-                          <ActionIcon
-                            variant="light"
+                            {nextFuelCardStatus === 'active' ? 'Activer la carte' : 'Désactiver la carte'}
+                          </Menu.Item>
+                          <Menu.Item
+                            leftSection={<IconKey size={15} />}
+                            onClick={() => setConfirmAction({type: 'resetPin', driver})}
+                          >
+                            Réinitialiser le PIN
+                          </Menu.Item>
+                          <Menu.Divider />
+                          <Menu.Item
                             color={nextDriverStatus === 'suspended' ? 'red' : 'green'}
+                            leftSection={
+                              nextDriverStatus === 'suspended' ? (
+                                <IconUserOff size={15} />
+                              ) : (
+                                <IconUserCheck size={15} />
+                              )
+                            }
                             onClick={() =>
                               setConfirmAction({type: 'status', driver, nextStatus: nextDriverStatus})
                             }
-                            aria-label="Changer le statut"
                           >
-                            {nextDriverStatus === 'suspended' ? (
-                              <IconUserOff size={16} />
-                            ) : (
-                              <IconUserCheck size={16} />
-                            )}
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip
-                          label={
-                            nextFuelCardStatus === 'active'
-                              ? 'Activer la carte carburant'
-                              : 'Desactiver la carte carburant'
-                          }
-                        >
-                          <ActionIcon
-                            variant="light"
-                            color={nextFuelCardStatus === 'active' ? 'green' : 'yellow'}
-                            onClick={() =>
-                              setConfirmAction({
-                                type: 'fuelCard',
-                                driver,
-                                nextStatus: nextFuelCardStatus,
-                              })
-                            }
-                            aria-label="Basculer la carte carburant"
-                          >
-                            <IconCreditCard size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Generer un nouveau code PIN a 4 chiffres">
-                          <ActionIcon
-                            variant="light"
-                            color="orange"
-                            onClick={() => setConfirmAction({type: 'resetPin', driver})}
-                            aria-label="Reinitialiser le code PIN"
-                          >
-                            <IconKey size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-              {!driversQuery.isLoading && rows.length === 0 ? (
-                <Table.Tr>
-                  <Table.Td colSpan={7}>
-                    <Text c="dimmed" ta="center">
-                      Aucun conducteur ne correspond aux filtres en cours.
-                    </Text>
+                            {nextDriverStatus === 'suspended' ? 'Suspendre le conducteur' : 'Réactiver le conducteur'}
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    </Group>
                   </Table.Td>
                 </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-
-          <Group justify="space-between">
-            <Text size="sm" c="dimmed">
-              {driversQuery.isLoading
-                ? 'Chargement des conducteurs...'
-                : `${pagination?.total ?? 0} conducteur(s)`}
-            </Text>
-            <Pagination
-              value={pagination?.page ?? page}
-              onChange={setPage}
-              total={Math.max(pagination?.totalPages ?? 1, 1)}
-            />
-          </Group>
-        </Stack>
-      </Card>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
       <DriverFormModal
         opened={isFormModalOpen}
@@ -672,24 +609,21 @@ export function DriversPage() {
         onSubmit={handleFormSubmit}
       />
 
-      <Modal
+      <ConfirmModal
         opened={Boolean(confirmAction)}
-        onClose={() => setConfirmAction(null)}
         title={confirmCopy.title}
-        centered
-      >
-        <Stack>
-          <Text>{confirmCopy.body}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmAction(null)}>
-              Annuler
-            </Button>
-            <Button color="dark" onClick={handleConfirmAction} loading={isConfirming}>
-              {confirmCopy.confirmLabel}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        body={confirmCopy.body}
+        details={
+          confirmAction
+            ? [{ label: 'Conducteur', value: buildDriverName(confirmAction.driver) }]
+            : undefined
+        }
+        confirmLabel={confirmCopy.confirmLabel}
+        danger={confirmAction?.type === 'status' && confirmAction.nextStatus === 'suspended'}
+        loading={isConfirming}
+        onConfirm={handleConfirmAction}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }

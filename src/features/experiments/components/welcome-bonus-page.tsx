@@ -1,21 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Badge,
   Button,
   Card,
+  Grid,
   Group,
   Loader,
-  Modal,
   NumberInput,
-  SimpleGrid,
   Stack,
   Table,
   Text,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+
+import { AppFamilyTabs } from '@/features/navigation/components/app-family-tabs';
+import { formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import {
   DEFAULT_MIN_FIRST_RECHARGE_XOF,
@@ -31,9 +37,9 @@ const QUERY_KEY = ['experiments', 'welcome-bonus'] as const;
 
 // fr-FR sépare les milliers par une espace fine (U+202F) que la police en gras
 // n'affiche pas : on la remplace par une espace insécable classique.
-const num = (v: number, digits = 0) =>
-  v.toLocaleString('fr-FR', { maximumFractionDigits: digits }).replace(/\u202f/g, '\u00a0');
-const fcfa = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${num(Math.round(v))} F`);
+// (Le remplacement est fait par les formats partagés.)
+const num = formatNumber;
+const fcfa = formatXof;
 const pct = (v: number) => `${num(v * 100, 1)} %`;
 const hours = (v: number | null) => {
   if (v === null) return '—';
@@ -41,11 +47,6 @@ const hours = (v: number | null) => {
   if (v < 48) return `${num(v, 1)} h`;
   return `${num(v / 24, 1)} j`;
 };
-const formatDate = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : '—';
-
 type Row = { label: string; hint?: string; value: (s: VariantStats) => string };
 
 const rows = (min: number): Row[] => [
@@ -78,7 +79,7 @@ function VerdictAlert({ a, b }: { a: VariantStats; b: VariantStats }) {
   const p = v.pValue === null ? '' : ` (p = ${num(v.pValue, 3)})`;
   if (v.kind === 'no-difference') {
     return (
-      <Alert color="yellow" variant="light" title="Pas de différence nette sur la conversion">
+      <Alert color="warning" variant="light" title="Pas de différence nette sur la conversion">
         Écart : {diff}
         {p}. Il peut venir du hasard : laissez tourner l'expérience.
       </Alert>
@@ -126,15 +127,23 @@ export function WelcomeBonusExperimentPage() {
     onError: (error: Error) => notifications.show({ message: error.message || 'Erreur', color: 'red' }),
   });
 
+  const shell = (children: ReactNode) => (
+    <Stack gap="lg">
+      <PageHeader title="A/B test : bonus de bienvenue" superadmin />
+      <AppFamilyTabs />
+      {children}
+    </Stack>
+  );
+
   if (query.isLoading) {
-    return (
+    return shell(
       <Group justify="center" py="xl">
-        <Loader />
+        <Loader size="sm" />
       </Group>
     );
   }
   if (query.isError || !experiment || !query.data) {
-    return (
+    return shell(
       <Alert color="red" title="Impossible de charger l'A/B test">
         {query.error instanceof Error ? query.error.message : 'La requête a échoué.'}
       </Alert>
@@ -153,149 +162,15 @@ export function WelcomeBonusExperimentPage() {
   const variants: Variant[] = ['A', 'B'];
 
   return (
-    <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>A/B test : bonus de bienvenue</Title>
-          <Text c="dimmed" size="sm">
-            Même bonus pour tous, versé à deux moments différents. On compare qui recharge le plus, et à quel coût.
-          </Text>
-        </div>
-        <Badge size="lg" color={running ? 'green' : 'gray'} variant="light">
-          {running ? 'En cours' : 'Arrêtée'}
-        </Badge>
-      </Group>
-
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-        <Card withBorder padding="md">
-          <Group gap="xs" mb={6}>
-            <Badge color="blue">A</Badge>
-            <Text fw={700}>Bonus à la 1re recharge</Text>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Rien à l'inscription. Le bonus est versé sur le solde à la 1re recharge, si elle atteint {fcfa(min)} ;
-            sinon il est perdu. Le chauffeur voit l'offre sur l'accueil.
-          </Text>
-        </Card>
-        <Card withBorder padding="md">
-          <Group gap="xs" mb={6}>
-            <Badge color="grape">B</Badge>
-            <Text fw={700}>Bonus dans la jauge (actuel)</Text>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Le bonus est placé dans la jauge Objectif dès l'inscription, comme avant l'expérience.
-          </Text>
-        </Card>
-      </SimpleGrid>
-
-      <Group gap="lg">
-        <Text size="sm">
-          <Text span c="dimmed">
-            Démarrée le{' '}
-          </Text>
-          {formatDate(experiment.startedAt)}
-        </Text>
-        {!running ? (
-          <Text size="sm">
-            <Text span c="dimmed">
-              Arrêtée le{' '}
-            </Text>
-            {formatDate(experiment.stoppedAt)}
-          </Text>
-        ) : null}
-        <Text size="sm">
-          <Text span c="dimmed">
-            Répartition{' '}
-          </Text>
-          {experiment.splitA} % A / {100 - experiment.splitA} % B
-        </Text>
-      </Group>
-
-      <VerdictAlert a={A} b={B} />
-
-      <Card withBorder padding={0}>
-        <Table striped verticalSpacing="sm" horizontalSpacing="md" data-testid="ab-results">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Indicateur</Table.Th>
-              {variants.map((v) => (
-                <Table.Th key={v} ta="right">
-                  Groupe {v}
-                </Table.Th>
-              ))}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows(min).map((row) => (
-              <Table.Tr key={row.label}>
-                <Table.Td>
-                  <Text size="sm">{row.label}</Text>
-                  {row.hint ? (
-                    <Text size="xs" c="dimmed">
-                      {row.hint}
-                    </Text>
-                  ) : null}
-                </Table.Td>
-                {variants.map((v) => (
-                  <Table.Td key={v} ta="right" fw={600}>
-                    {row.value(query.data.stats[v])}
-                  </Table.Td>
-                ))}
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Card>
-
-      <Text size="xs" c="dimmed">
-        Seuls les chauffeurs inscrits depuis le démarrage sont comptés (les plus anciens restent au comportement B). Le
-        coût du groupe B est estimé : inscrits × montant actuel du bonus de bienvenue. Celui du groupe A est le montant
-        réellement versé.
-      </Text>
-
-      <Card withBorder padding="md">
-        <Title order={4} mb="sm">
-          Réglages
-        </Title>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-          <NumberInput
-            label="Part des nouveaux inscrits en A (%)"
-            description="Les chauffeurs déjà répartis gardent leur groupe."
-            min={0}
-            max={100}
-            allowDecimal={false}
-            value={splitA}
-            onChange={setSplitA}
-          />
-          <NumberInput
-            label="1re recharge minimale en A (F)"
-            description="En dessous, le bonus du groupe A est perdu."
-            min={100}
-            step={500}
-            allowDecimal={false}
-            thousandSeparator=" "
-            value={minRecharge}
-            onChange={setMinRecharge}
-          />
-        </SimpleGrid>
-        <Group mt="md" justify="space-between">
+    <Stack gap="lg">
+      <PageHeader
+        title="A/B test : bonus de bienvenue"
+        superadmin
+        status={<StatusBadge tone={running ? 'success' : 'neutral'}>{running ? 'En cours' : 'Arrêtée'}</StatusBadge>}
+        actions={
           <Button
-            disabled={!settingsChanged || !settingsValid}
-            onClick={() =>
-              setPending({
-                title: 'Enregistrer les réglages',
-                body: `Les prochains inscrits iront à ${Number(splitA)} % en A ; 1re recharge minimale en A : ${fcfa(
-                  Number(minRecharge)
-                )}.`,
-                update: { splitA: Number(splitA), minFirstRechargeXof: Number(minRecharge) },
-              })
-            }
-          >
-            Enregistrer
-          </Button>
-          <Button
-            variant="light"
-            color={running ? 'red' : 'green'}
+            variant={running ? 'light' : 'filled'}
+            color={running ? 'red' : undefined}
             onClick={() =>
               setPending(
                 running
@@ -314,22 +189,142 @@ export function WelcomeBonusExperimentPage() {
           >
             {running ? "Arrêter l'expérience" : "Relancer l'expérience"}
           </Button>
-        </Group>
-      </Card>
+        }
+      />
+      <AppFamilyTabs />
 
-      <Modal opened={confirmOpened} onClose={() => setPending(null)} title={pending?.title} centered>
-        <Stack>
-          <Text size="sm">{pending?.body}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setPending(null)}>
-              Annuler
-            </Button>
-            <Button loading={mutation.isPending} onClick={() => pending && mutation.mutate(pending.update)}>
-              Confirmer
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <Text c="dimmed" size="sm">
+        Même bonus pour tous, versé à deux moments différents. On compare qui recharge le plus, et à quel coût.
+      </Text>
+
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="lg">
+            <VerdictAlert a={A} b={B} />
+
+            <TableCard title="Résultats par groupe" minWidth={480}>
+              <Table data-testid="ab-results">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Indicateur</Table.Th>
+                    {variants.map((v) => (
+                      <Table.Th key={v} ta="right">
+                        Groupe {v}
+                      </Table.Th>
+                    ))}
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {rows(min).map((row) => (
+                    <Table.Tr key={row.label}>
+                      <Table.Td>
+                        <Text size="sm">{row.label}</Text>
+                        {row.hint ? (
+                          <Text size="xs" c="dimmed">
+                            {row.hint}
+                          </Text>
+                        ) : null}
+                      </Table.Td>
+                      {variants.map((v) => (
+                        <Table.Td key={v} ta="right" fw={600}>
+                          {row.value(query.data.stats[v])}
+                        </Table.Td>
+                      ))}
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+
+            <Text size="xs" c="dimmed">
+              Seuls les chauffeurs inscrits depuis le démarrage sont comptés (les plus anciens restent au comportement
+              B). Le coût du groupe B est estimé : inscrits × montant actuel du bonus de bienvenue. Celui du groupe A est
+              le montant réellement versé.
+            </Text>
+          </Stack>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="lg">
+            <SectionCard title="Expérience">
+              <InfoList
+                rows={[
+                  { label: 'Démarrée le', value: formatDateTime(experiment.startedAt) },
+                  ...(!running ? [{ label: 'Arrêtée le', value: formatDateTime(experiment.stoppedAt) }] : []),
+                  { label: 'Répartition', value: `${experiment.splitA} % A / ${100 - experiment.splitA} % B` },
+                ]}
+              />
+            </SectionCard>
+
+            <Card>
+              <Group gap="xs" mb={6}>
+                <Badge color="blue">A</Badge>
+                <Text fw={700}>Bonus à la 1re recharge</Text>
+              </Group>
+              <Text size="sm" c="dimmed">
+                Rien à l'inscription. Le bonus est versé sur le solde à la 1re recharge, si elle atteint {fcfa(min)} ;
+                sinon il est perdu. Le chauffeur voit l'offre sur l'accueil.
+              </Text>
+              <Group gap="xs" mb={6} mt="md">
+                <Badge color="gray">B</Badge>
+                <Text fw={700}>Bonus dans la jauge (actuel)</Text>
+              </Group>
+              <Text size="sm" c="dimmed">
+                Le bonus est placé dans la jauge Objectif dès l'inscription, comme avant l'expérience.
+              </Text>
+            </Card>
+
+            <SectionCard title="Réglages">
+              <Stack gap="md">
+                <NumberInput
+                  label="Part des nouveaux inscrits en A (%)"
+                  description="Les chauffeurs déjà répartis gardent leur groupe."
+                  min={0}
+                  max={100}
+                  allowDecimal={false}
+                  value={splitA}
+                  onChange={setSplitA}
+                />
+                <NumberInput
+                  label="1re recharge minimale en A (F)"
+                  description="En dessous, le bonus du groupe A est perdu."
+                  min={100}
+                  step={500}
+                  allowDecimal={false}
+                  thousandSeparator=" "
+                  value={minRecharge}
+                  onChange={setMinRecharge}
+                />
+                <Button
+                  disabled={!settingsChanged || !settingsValid}
+                  onClick={() =>
+                    setPending({
+                      title: 'Enregistrer les réglages',
+                      body: `Les prochains inscrits iront à ${Number(splitA)} % en A ; 1re recharge minimale en A : ${fcfa(
+                        Number(minRecharge)
+                      )}.`,
+                      update: { splitA: Number(splitA), minFirstRechargeXof: Number(minRecharge) },
+                    })
+                  }
+                >
+                  Enregistrer
+                </Button>
+              </Stack>
+            </SectionCard>
+          </Stack>
+        </Grid.Col>
+      </Grid>
+
+      <ConfirmModal
+        opened={confirmOpened}
+        title={pending?.title ?? ''}
+        body={pending?.body}
+        confirmLabel="Confirmer"
+        danger={pending?.update.status === 'stopped'}
+        loading={mutation.isPending}
+        onConfirm={() => pending && mutation.mutate(pending.update)}
+        onClose={() => setPending(null)}
+      />
     </Stack>
   );
 }

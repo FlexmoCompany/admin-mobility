@@ -1,12 +1,8 @@
-export const money = (value?: number | null) =>
-  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 })
-    .format(value ?? 0)
-    .replace(/\u202f/g, '\u00a0');
+import { formatDateTime, formatXof } from '@/shared/lib/format';
 
-export const dateTime = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : '—';
+export const money = (value?: number | null) => formatXof(value ?? 0);
+
+export const dateTime = formatDateTime;
 
 /** Plafond par défaut côté API (COLLECTOR_CASH_CEILING_XOF). */
 export const DEFAULT_CEILING = 300000;

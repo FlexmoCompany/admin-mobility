@@ -15,22 +15,22 @@ const SLOTS: Array<{
     dataIndex: 1,
     rankLabel: '2e',
     plinthH: 72,
-    plinthBg: 'linear-gradient(180deg, #F8FAFC 0%, #E2E8F0 100%)',
-    rankColor: '#0F172A',
+    plinthBg: 'var(--fm-segment)',
+    rankColor: 'var(--fm-text-secondary)',
   },
   {
     dataIndex: 0,
     rankLabel: '1er',
     plinthH: 108,
-    plinthBg: 'linear-gradient(180deg, #4C77FF 0%, #3F6AF4 45%, #1B47C4 100%)',
-    rankColor: '#FFFFFF',
+    plinthBg: 'var(--mantine-color-brand-7)',
+    rankColor: 'var(--mantine-color-white)',
   },
   {
     dataIndex: 2,
     rankLabel: '3e',
     plinthH: 56,
-    plinthBg: 'linear-gradient(180deg, #F5F0D8 0%, #C5C478 100%)',
-    rankColor: '#0F172A',
+    plinthBg: 'var(--fm-brand-soft)',
+    rankColor: 'var(--fm-brand-text)',
   },
 ];
 
@@ -108,7 +108,7 @@ export function PrizePodiumEditor({
               />
               {prize.kind !== 'physical' ? (
                 <TextInput
-                  placeholder="Montant F"
+                  placeholder="Montant (F CFA)"
                   value={prize.amount}
                   onChange={(e) =>
                     setAt(slot.dataIndex, { amount: e.currentTarget.value })
@@ -126,7 +126,7 @@ export function PrizePodiumEditor({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 6px 16px rgba(15,23,42,0.12)',
+                  border: '1px solid var(--fm-border)',
                 }}
               >
                 <Text

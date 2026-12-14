@@ -2,15 +2,14 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
-  Badge,
   Button,
   Card,
+  Grid,
   Group,
   Loader,
   Modal,
   SegmentedControl,
   Stack,
-  Table,
   Text,
   Title,
 } from '@mantine/core';
@@ -34,23 +33,24 @@ import {
   type AnnouncementStatus,
 } from '../api';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { AppFamilyTabs } from '@/features/navigation/components/app-family-tabs';
+import { formatDateTime } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { PageHeader } from '@/shared/ui/page-header';
 
 import { AnnouncementFormModal } from './announcement-form-modal';
 import { AnnouncementPreview } from './announcement-preview';
 
 const QUERY_KEY = ['announcements'] as const;
 
-const formatDate = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : null;
+const formatDate = (value?: string | null) => (value ? formatDateTime(value) : null);
 
-const LIVE_BADGES: Record<AnnouncementLiveState, { label: string; color: string }> = {
-  live: { label: 'En ligne', color: 'green' },
-  scheduled: { label: 'Programmée', color: 'blue' },
-  ended: { label: 'Terminée', color: 'orange' },
-  draft: { label: 'Brouillon', color: 'gray' },
-  archived: { label: 'Archivée', color: 'dark' },
+const LIVE_BADGES: Record<AnnouncementLiveState, { label: string; tone: Tone }> = {
+  live: { label: 'En ligne', tone: 'success' },
+  scheduled: { label: 'Programmée', tone: 'info' },
+  ended: { label: 'Terminée', tone: 'warning' },
+  draft: { label: 'Brouillon', tone: 'warning' },
+  archived: { label: 'Archivée', tone: 'neutral' },
 };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'La requête a échoué.');
@@ -63,6 +63,7 @@ export function AnnouncementsPage() {
   // Publier et modifier une annonce en ligne : superadmin (verifie aussi par support-service).
   const canPublish = useAuthStore((state) => state.operator?.role === 'superadmin');
   const [filter, setFilter] = useState<Filter>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -150,192 +151,179 @@ export function AnnouncementsPage() {
     return `${a.ctaLabel} → ${target}`;
   };
 
+  // L'aperçu suit la ligne choisie, sinon l'annonce en ligne.
+  const previewed = items.find((a) => a._id === selectedId) ?? current ?? items[0] ?? null;
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>Annonces</Title>
-          <Text c="dimmed" size="sm">
-            Carte affichée sur l'accueil de l'app chauffeur : info utile, mise à jour, nouveauté.
-          </Text>
-        </div>
-        <Button leftSection={<IconPlus size={16} />} onClick={openCreate}>
-          Nouvelle annonce
-        </Button>
-      </Group>
+      <PageHeader
+        title="Annonces"
+        context="App chauffeur"
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={openCreate}>
+            Nouvelle annonce
+          </Button>
+        }
+      />
+      <AppFamilyTabs />
 
       {!canPublish ? (
-        <Alert color="blue" variant="light" data-testid="announcements-superadmin-notice">
+        <Alert color="blue" data-testid="announcements-superadmin-notice">
           Vous pouvez préparer des brouillons et archiver une annonce. La publication, et la modification
           d&apos;une annonce en ligne, sont réservées aux superadmins.
         </Alert>
       ) : null}
 
-      <Card withBorder radius="md" padding="lg">
-        <Group align="flex-start" gap="xl" wrap="wrap">
-          <Stack gap={4} style={{ flex: 1, minWidth: 240 }}>
-            <Text size="sm" c="dimmed">
-              En ce moment sur l'accueil (tous les chauffeurs)
-            </Text>
-            {current ? (
-              <>
-                <Title order={4}>{current.title}</Title>
-                <Text size="sm">
-                  Publiée le {formatDate(current.publishedAt)}
-                  {current.endsAt ? ` · jusqu'au ${formatDate(current.endsAt)}` : ''}
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Card padding={0}>
+            <Group justify="space-between" gap="sm" className="fm-card-head">
+              <div>
+                <Title order={3}>Cartes d’accueil</Title>
+                <Text size="sm" c="dimmed">
+                  {current
+                    ? `En ce moment sur l’accueil : « ${current.title} »`
+                    : 'Aucune annonce en ligne : la carte est masquée dans l’app.'}
                 </Text>
-                <Group mt="xs">
-                  <Button size="xs" variant="light" color="red" onClick={() => setConfirm({ action: 'archive', announcement: current })}>
-                    Archiver
-                  </Button>
-                </Group>
-              </>
-            ) : (
-              <Text size="sm">Aucune annonce : la carte est masquée dans l'app.</Text>
-            )}
-          </Stack>
-          {current ? (
-            <AnnouncementPreview
-              kind={current.kind}
-              title={current.title}
-              body={current.body}
-              ctaLabel={current.ctaLabel}
-              hasTarget={Boolean(current.ctaRoute || current.ctaUrl)}
-            />
-          ) : null}
-        </Group>
-      </Card>
+              </div>
+              <SegmentedControl
+                value={filter}
+                onChange={(v) => setFilter(v as Filter)}
+                data={[
+                  { value: 'all', label: 'Toutes' },
+                  { value: 'published', label: 'Publiées' },
+                  { value: 'draft', label: 'Brouillons' },
+                  { value: 'archived', label: 'Archivées' },
+                ]}
+              />
+            </Group>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" mb="md" wrap="wrap">
-          <Title order={4}>Toutes les annonces</Title>
-          <SegmentedControl
-            value={filter}
-            onChange={(v) => setFilter(v as Filter)}
-            data={[
-              { value: 'all', label: 'Toutes' },
-              { value: 'published', label: 'Publiées' },
-              { value: 'draft', label: 'Brouillons' },
-              { value: 'archived', label: 'Archivées' },
-            ]}
-          />
-        </Group>
+            {query.isError ? (
+              <Alert color="red" m="md">
+                {errorMessage(query.error)}
+              </Alert>
+            ) : null}
+            {query.isLoading ? (
+              <Group justify="center" p="xl">
+                <Loader size="sm" />
+              </Group>
+            ) : null}
+            {!query.isLoading && items.length === 0 ? (
+              <Text c="dimmed" ta="center" p="xl">
+                Aucune annonce{filter === 'all' ? '' : ' pour ce filtre'}.
+              </Text>
+            ) : null}
 
-        {query.isError ? (
-          <Alert color="red" variant="light" mb="md">
-            {errorMessage(query.error)}
-          </Alert>
-        ) : null}
-
-        <Table.ScrollContainer minWidth={860}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Annonce</Table.Th>
-                <Table.Th>Type</Table.Th>
-                <Table.Th>Audience</Table.Th>
-                <Table.Th>Fenêtre</Table.Th>
-                <Table.Th>État</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {items.map((a) => {
-                const state = liveState(a);
-                const badge = LIVE_BADGES[state];
-                const busy = actionMutation.isPending && actionMutation.variables?.id === a._id;
-                return (
-                  <Table.Tr key={a._id} data-testid={`announcement-row-${a._id}`}>
-                    <Table.Td maw={340}>
-                      <Text fw={600} lineClamp={1}>
+            {items.map((a) => {
+              const state = liveState(a);
+              const badge = LIVE_BADGES[state];
+              const busy = actionMutation.isPending && actionMutation.variables?.id === a._id;
+              return (
+                <div
+                  key={a._id}
+                  className="fm-list-row"
+                  data-selected={previewed?._id === a._id || undefined}
+                  data-testid={`announcement-row-${a._id}`}
+                  onClick={() => setSelectedId(a._id)}
+                >
+                  <Group justify="space-between" align="flex-start" gap="md">
+                    <div style={{ flex: 1, minWidth: 240 }}>
+                      <Group gap="xs" mb={4}>
+                        <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+                        <Text size="xs" c="dimmed">
+                          {KIND_LABELS[a.kind]} · {AUDIENCE_LABELS[a.audience]}
+                        </Text>
+                      </Group>
+                      <Button
+                        variant="transparent"
+                        p={0}
+                        h="auto"
+                        c="var(--mantine-color-text)"
+                        fz="lg"
+                        ta="left"
+                        styles={{ label: { whiteSpace: 'normal' } }}
+                        aria-pressed={previewed?._id === a._id}
+                        onClick={() => setSelectedId(a._id)}
+                      >
                         {a.title}
-                      </Text>
-                      <Text size="xs" c="dimmed" lineClamp={2}>
+                      </Button>
+                      <Text size="sm" c="var(--fm-text-secondary)" lineClamp={2}>
                         {a.body}
                       </Text>
                       {ctaText(a) ? (
-                        <Text size="xs" c="blue" mt={2}>
+                        <Text size="xs" c="var(--fm-brand-text)" mt={4}>
                           {ctaText(a)}
                         </Text>
                       ) : null}
-                    </Table.Td>
-                    <Table.Td>{KIND_LABELS[a.kind]}</Table.Td>
-                    <Table.Td>{AUDIENCE_LABELS[a.audience]}</Table.Td>
-                    <Table.Td>
-                      <Text size="xs">{a.startsAt ? `Du ${formatDate(a.startsAt)}` : 'Dès publication'}</Text>
-                      <Text size="xs">{a.endsAt ? `Au ${formatDate(a.endsAt)}` : "Jusqu'à archivage"}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge color={badge.color} variant="light">
-                        {badge.label}
-                      </Badge>
-                      {a.publishedAt && a.status === 'published' ? (
-                        <Text size="xs" c="dimmed" mt={2}>
-                          {formatDate(a.publishedAt)}
-                        </Text>
-                      ) : null}
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Text size="xs" c="dimmed" mt={4}>
+                        {a.startsAt ? `Du ${formatDate(a.startsAt)}` : 'Dès publication'}
+                        {a.endsAt ? ` au ${formatDate(a.endsAt)}` : ', jusqu’à archivage'}
+                        {a.publishedAt && a.status === 'published' ? ` · publiée le ${formatDate(a.publishedAt)}` : ''}
+                      </Text>
+                    </div>
+                    <Group gap="xs" wrap="nowrap">
+                      <Button
+                        size="xs"
+                        variant="default"
+                        onClick={() => openEdit(a)}
+                        disabled={a.status === 'published' && !canPublish}
+                        title={
+                          a.status === 'published' && !canPublish
+                            ? 'Annonce en ligne : modification réservée aux superadmins'
+                            : undefined
+                        }
+                      >
+                        Modifier
+                      </Button>
+                      {canPublish && a.status !== 'published' && state !== 'ended' ? (
                         <Button
                           size="xs"
-                          variant="default"
-                          onClick={() => openEdit(a)}
-                          disabled={a.status === 'published' && !canPublish}
-                          title={
-                            a.status === 'published' && !canPublish
-                              ? 'Annonce en ligne : modification réservée aux superadmins'
-                              : undefined
-                          }
+                          loading={busy && actionMutation.variables?.action === 'publish'}
+                          onClick={() => actionMutation.mutate({ action: 'publish', id: a._id })}
+                          disabled={Boolean(a.endsAt && new Date(a.endsAt) <= new Date())}
                         >
-                          Modifier
+                          Publier
                         </Button>
-                        {canPublish && a.status !== 'published' && state !== 'ended' ? (
-                          <Button
-                            size="xs"
-                            loading={busy && actionMutation.variables?.action === 'publish'}
-                            onClick={() => actionMutation.mutate({ action: 'publish', id: a._id })}
-                            disabled={Boolean(a.endsAt && new Date(a.endsAt) <= new Date())}
-                          >
-                            Publier
-                          </Button>
-                        ) : null}
-                        {a.status === 'published' ? (
-                          <Button size="xs" variant="light" color="red" onClick={() => setConfirm({ action: 'archive', announcement: a })}>
-                            Archiver
-                          </Button>
-                        ) : (
-                          <Button size="xs" variant="subtle" color="red" onClick={() => setConfirm({ action: 'delete', announcement: a })}>
-                            Supprimer
-                          </Button>
-                        )}
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-              {query.isLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={6}>
-                    <Group justify="center" py="md">
-                      <Loader size="sm" />
+                      ) : null}
+                      {a.status === 'published' ? (
+                        <Button size="xs" variant="default" onClick={() => setConfirm({ action: 'archive', announcement: a })}>
+                          Archiver
+                        </Button>
+                      ) : (
+                        <Button size="xs" variant="subtle" color="red" onClick={() => setConfirm({ action: 'delete', announcement: a })}>
+                          Supprimer
+                        </Button>
+                      )}
                     </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-              {!query.isLoading && items.length === 0 ? (
-                <Table.Tr>
-                  <Table.Td colSpan={6}>
-                    <Text c="dimmed" ta="center" py="md">
-                      Aucune annonce{filter === 'all' ? '' : ' pour ce filtre'}.
-                    </Text>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      </Card>
+                  </Group>
+                </div>
+              );
+            })}
+          </Card>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Card style={{ position: 'sticky', top: 'calc(var(--app-shell-header-height, 64px) + 24px)' }}>
+            <Group justify="space-between" mb="md">
+              <Title order={3}>Aperçu Mobility Pay</Title>
+              <Text size="xs" c="var(--fm-text-caption)">
+                Écran d’accueil
+              </Text>
+            </Group>
+            {previewed ? (
+              <AnnouncementPreview
+                kind={previewed.kind}
+                title={previewed.title}
+                body={previewed.body}
+                ctaLabel={previewed.ctaLabel}
+                hasTarget={Boolean(previewed.ctaRoute || previewed.ctaUrl)}
+              />
+            ) : (
+              <Text c="dimmed">Créez une annonce pour voir son aperçu.</Text>
+            )}
+          </Card>
+        </Grid.Col>
+      </Grid>
 
       <AnnouncementFormModal
         opened={isFormOpen}
@@ -354,7 +342,6 @@ export function AnnouncementsPage() {
         opened={confirmOpened}
         onClose={() => setConfirm(null)}
         title={confirm?.action === 'archive' ? "Archiver l'annonce ?" : "Supprimer l'annonce ?"}
-        centered
       >
         <Text size="sm">
           {confirm?.action === 'archive'

@@ -48,10 +48,10 @@ const allocationStatusesByIncidentStatus: Record<IncidentStatus, string> = {
 };
 
 const titleByStatus: Record<string, string> = {
-  failed: 'Allocation carburant en echec',
+  failed: 'Allocation carburant en échec',
   queued: 'Allocation carburant en attente',
   processing: 'Allocation carburant en cours',
-  success: 'Allocation carburant terminee',
+  success: 'Allocation carburant terminée',
 };
 
 const toIncident = (allocation: GlobalFuelCardAllocationRecord): IncidentRecord => {
@@ -69,7 +69,7 @@ const toIncident = (allocation: GlobalFuelCardAllocationRecord): IncidentRecord 
     status: statusByAllocationStatus[status] ?? 'open',
     summary:
       status === 'failed'
-        ? allocation.lastError || 'Echec sans message d erreur renseigne'
+        ? allocation.lastError || 'Échec sans message d’erreur renseigné'
         : `Allocation de ${Number(allocation.amount ?? 0).toLocaleString('fr-FR')} FCFA`,
     owner: driverName,
     ownerType: 'driver',

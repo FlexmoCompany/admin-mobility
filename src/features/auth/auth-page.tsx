@@ -73,7 +73,7 @@ export function AuthPage() {
     } catch (error) {
       notifications.show({
         color: 'red',
-        title: 'Connexion refusee',
+        title: 'Connexion refusée',
         message:
           error instanceof Error
             ? error.message
@@ -93,10 +93,10 @@ export function AuthPage() {
 
       notifications.show({
         color: response.success ? 'green' : 'yellow',
-        title: response.success ? 'Email envoye' : 'Information',
+        title: response.success ? 'Email envoyé' : 'Information',
         message:
           response.message ||
-          'Si ce compte existe, un email de reinitialisation a ete envoye.',
+          'Si ce compte existe, un email de réinitialisation a été envoyé.',
       });
 
       if (response.success) {
@@ -110,7 +110,7 @@ export function AuthPage() {
         message:
           error instanceof Error
             ? error.message
-            : 'Impossible de demander une reinitialisation.',
+            : 'Impossible de demander une réinitialisation.',
       });
     } finally {
       setIsSubmittingReset(false);
@@ -123,11 +123,11 @@ export function AuthPage() {
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" verticalSpacing="xl">
           <Stack justify="center" gap="lg">
             <Group>
-              <ThemeIcon size={44} radius={8} color="yellow">
+              <ThemeIcon size={44} radius="sm">
                 <IconGasStation size={24} />
               </ThemeIcon>
               <div>
-                <Text size="xs" fw={800} tt="uppercase" c="dimmed">
+                <Text size="xs" fw={600} c="var(--fm-brand-text)">
                   FlexMo Fuel Ops
                 </Text>
                 <Title order={2}>Console admin carburant</Title>
@@ -140,7 +140,7 @@ export function AuthPage() {
               </Title>
               <Text c="dimmed" size="lg" maw={600} mt="md">
                 Connectez-vous avec votre compte administrateur FlexMo pour
-                acceder au suivi des cartes, des conducteurs et des achats
+                accéder au suivi des cartes, des conducteurs et des achats
                 carburant.
               </Text>
             </div>
@@ -150,23 +150,22 @@ export function AuthPage() {
           <Paper
             withBorder
             shadow="sm"
-            radius="md"
             p={{ base: 'lg', sm: 'xl' }}
             className="auth-card"
           >
             <Stack gap="lg">
               <Group justify="space-between">
                 <div>
-                  <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-                    Acces securise
+                  <Text size="xs" fw={600} c="var(--fm-text-caption)">
+                    Accès sécurisé
                   </Text>
                   <Title order={2}>
                     {showForgotPassword
-                      ? 'Mot de passe oublie'
+                      ? 'Mot de passe oublié'
                       : 'Connexion'}
                   </Title>
                 </div>
-                <ThemeIcon variant="light" color="blue" radius={8}>
+                <ThemeIcon variant="light" size="lg" radius="sm">
                   {showForgotPassword ? (
                     <IconMail size={20} />
                   ) : (
@@ -190,7 +189,7 @@ export function AuthPage() {
                   <Stack>
                     <Text c="dimmed" size="sm">
                       Saisissez votre email pour recevoir un lien et un code de
-                      verification.
+                      vérification.
                     </Text>
                     <TextInput
                       label="Email admin"
@@ -259,7 +258,7 @@ export function AuthPage() {
                           setShowForgotPassword(true);
                         }}
                       >
-                        Mot de passe oublie ?
+                        Mot de passe oublié ?
                       </Button>
                     </Group>
 

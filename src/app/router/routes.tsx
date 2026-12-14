@@ -25,6 +25,12 @@ import { CockpitPage } from '@/features/cockpit/components/cockpit-page';
 import { FuelFinancePage } from '@/features/fuel-finance/components/fuel-finance-page';
 import { RechargesAllocationsPage } from '@/features/recharges-allocations/components/recharges-allocations-page';
 import { CollectorsPage } from '@/features/collectors/components/collectors-page';
+import { SettingsHubPage } from '@/features/settings/components/settings-hub-page';
+import { TerritoryHubPage } from '@/features/territory/components/territory-hub-page';
+import { VillesPage } from '@/features/territory/components/villes-page';
+import { CommunesPage } from '@/features/territory/components/communes-page';
+import { ZonesPage } from '@/features/territory/components/zones-page';
+import { StandsPage } from '@/features/territory/components/stands-page';
 import { TreasuryPage } from '@/features/treasury/components/treasury-page';
 import { IncidentsPage } from '@/features/incidents/components/incidents-page';
 import { PartnerDetailPage } from '@/features/partners/components/partner-detail-page';
@@ -111,6 +117,42 @@ export const appRouter = createBrowserRouter([
         element: <CollectorsPage />,
       },
       {
+        path: '/settings',
+        element: <SettingsHubPage />,
+      },
+      {
+        path: '/settings/territory',
+        element: <TerritoryHubPage />,
+      },
+      {
+        path: '/settings/territory/villes',
+        element: <VillesPage />,
+      },
+      {
+        path: '/settings/territory/communes',
+        element: <CommunesPage />,
+      },
+      {
+        path: '/settings/territory/zones',
+        element: <ZonesPage />,
+      },
+      {
+        path: '/settings/territory/stands',
+        element: <StandsPage />,
+      },
+      {
+        path: '/settings/mobility',
+        element: (
+          <RequireSuperadmin>
+            <MobilityConfigPage />
+          </RequireSuperadmin>
+        ),
+      },
+      {
+        path: '/territory',
+        element: <Navigate to="/settings/territory" replace />,
+      },
+      {
         path: '/treasury',
         element: (
           <RequireSuperadmin>
@@ -168,15 +210,11 @@ export const appRouter = createBrowserRouter([
       },
       {
         path: '/agents/settings',
-        element: <Navigate to="/mobility-config" replace />,
+        element: <Navigate to="/settings/mobility" replace />,
       },
       {
         path: '/mobility-config',
-        element: (
-          <RequireSuperadmin>
-            <MobilityConfigPage />
-          </RequireSuperadmin>
-        ),
+        element: <Navigate to="/settings/mobility" replace />,
       },
       {
         path: '/penalties',

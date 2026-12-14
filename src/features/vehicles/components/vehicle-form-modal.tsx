@@ -31,7 +31,7 @@ interface VehicleFormModalProps {
 
 const statusOptions = [
   { value: 'available', label: 'Disponible' },
-  { value: 'assigned', label: 'Assigne' },
+  { value: 'assigned', label: 'Assigné' },
   { value: 'maintenance', label: 'Maintenance' },
   { value: 'out_of_service', label: 'Hors service' },
 ];
@@ -39,7 +39,7 @@ const statusOptions = [
 const fuelTypeOptions = [
   { value: 'diesel', label: 'Diesel' },
   { value: 'gasoline', label: 'Essence' },
-  { value: 'electric', label: 'Electrique' },
+  { value: 'electric', label: 'Électrique' },
   { value: 'hybrid', label: 'Hybride' },
 ];
 
@@ -129,7 +129,7 @@ export function VehicleFormModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={mode === 'create' ? 'Ajouter un vehicule' : 'Modifier le vehicule'}
+      title={mode === 'create' ? 'Ajouter un véhicule' : 'Modifier le véhicule'}
       centered
     >
       <Stack>
@@ -150,7 +150,7 @@ export function VehicleFormModal({
             required
           />
           <TextInput
-            label="Modele"
+            label="Modèle"
             value={model}
             onChange={(event) => setModel(event.currentTarget.value)}
             required
@@ -158,7 +158,7 @@ export function VehicleFormModal({
         </Group>
         <Group grow>
           <NumberInput
-            label="Annee"
+            label="Année"
             value={year}
             onChange={(value) => setYear(value === '' ? '' : (value as number))}
             min={1900}
@@ -166,7 +166,7 @@ export function VehicleFormModal({
             required
           />
           <NumberInput
-            label="Kilometrage"
+            label="Kilométrage"
             value={mileage}
             onChange={(value) => setMileage(value === '' ? '' : (value as number))}
             min={0}

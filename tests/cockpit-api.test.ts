@@ -112,7 +112,7 @@ describe('listCockpitSignals', () => {
     const signal = (await listCockpitSignals()).data.items[0];
 
     expect(signal.tone).toBe('critical');
-    expect(signal.title).toBe('Allocation en echec');
+    expect(signal.title).toBe('Allocation en échec');
     expect(signal.subtitle).toBe('Koffi Yao');
     expect(signal.owner).toBe('Flotte Abidjan');
     expect(signal.signal).toBe('Timeout partenaire');

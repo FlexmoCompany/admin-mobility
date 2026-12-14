@@ -33,7 +33,7 @@ const typeOptions = [
   { value: 'tire_rotation', label: 'Pneus' },
   { value: 'brake_check', label: 'Freins' },
   { value: 'inspection', label: 'Inspection' },
-  { value: 'repair', label: 'Reparation' },
+  { value: 'repair', label: 'Réparation' },
   { value: 'other', label: 'Autre' },
 ];
 
@@ -46,10 +46,10 @@ const priorityOptions = [
 
 const statusOptions = [
   { value: 'pending', label: 'En attente' },
-  { value: 'scheduled', label: 'Planifie' },
+  { value: 'scheduled', label: 'Planifié' },
   { value: 'in_progress', label: 'En cours' },
-  { value: 'completed', label: 'Termine' },
-  { value: 'cancelled', label: 'Annule' },
+  { value: 'completed', label: 'Terminé' },
+  { value: 'cancelled', label: 'Annulé' },
 ];
 
 export function MaintenanceTaskModal({
@@ -123,7 +123,7 @@ export function MaintenanceTaskModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={mode === 'create' ? 'Ajouter une tache maintenance' : 'Modifier la tache maintenance'}
+      title={mode === 'create' ? 'Ajouter une tâche de maintenance' : 'Modifier la tâche de maintenance'}
       centered
     >
       <Stack>
@@ -143,13 +143,13 @@ export function MaintenanceTaskModal({
         <Group grow>
           <TextInput
             type="date"
-            label="Echeance"
+            label="Échéance"
             value={dueDate}
             onChange={(event) => setDueDate(event.currentTarget.value)}
             required
           />
           <Select
-            label="Priorite"
+            label="Priorité"
             data={priorityOptions}
             value={priority}
             onChange={(value) => setPriority((value as MaintenanceTaskPriority | null) ?? 'medium')}
@@ -157,7 +157,7 @@ export function MaintenanceTaskModal({
           />
         </Group>
         <NumberInput
-          label="Cout estime"
+          label="Coût estimé"
           value={estimatedCost}
           onChange={(value) => setEstimatedCost(value === '' ? '' : (value as number))}
           min={0}

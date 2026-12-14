@@ -13,6 +13,8 @@ export interface TillSummary {
   lastClosure: { declared: number; expected: number; gap: number; at: string } | null;
 }
 
+export type AgentRole = 'recruiter' | 'collector' | 'mixte';
+
 export interface Collector {
   id: string;
   firstName: string;
@@ -21,6 +23,10 @@ export interface Collector {
   phoneNumber: string;
   email: string | null;
   status: CollectorStatus;
+  role: AgentRole;
+  zoneId: string | null;
+  zoneName: string | null;
+  standId: string | null;
   station: string | null;
   cashCeilingXof: number | null;
   lastLoginAt: string | null;
@@ -28,8 +34,11 @@ export interface Collector {
 }
 
 export interface CollectorWithTill extends Collector {
-  till: TillSummary;
+  /** Null pour les recruteurs purs (pas de caisse stand). */
+  till: TillSummary | null;
 }
+
+export const isStandAgentRole = (role: AgentRole) => role === 'collector' || role === 'mixte';
 
 export interface CashRechargeRow {
   id: string;
@@ -68,7 +77,7 @@ export interface ClosureRow {
 
 export interface CollectorDetail {
   collector: Collector;
-  till: TillSummary;
+  till: TillSummary | null;
   registeredDrivers: number;
   recharges: CashRechargeRow[];
   handovers: HandoverRow[];
@@ -88,12 +97,16 @@ export interface CreateCollectorPayload {
   lastName: string;
   phoneNumber: string;
   password: string;
-  station: string;
-  cashCeilingXof: number | null;
+  role: AgentRole;
+  zoneId: string;
+  standId?: string;
+  cashCeilingXof?: number | null;
 }
 
 export interface UpdateCollectorPayload {
-  station?: string;
+  role?: AgentRole;
+  zoneId?: string;
+  standId?: string | null;
   cashCeilingXof?: number | null;
   status?: CollectorStatus;
   password?: string;

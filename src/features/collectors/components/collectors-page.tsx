@@ -5,26 +5,32 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   Drawer,
   Group,
   Loader,
   Progress,
+  Select,
   SimpleGrid,
   Stack,
   Table,
   Tabs,
   Text,
-  Title,
+  TextInput,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconCash, IconEye, IconPlus, IconSettings } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCash, IconEye, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
+
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import {
   createCollector,
   getCollector,
   getCollectorsSummary,
+  isStandAgentRole,
   listCollectors,
   recordHandover,
   updateCollector,
@@ -35,38 +41,24 @@ import {
 import { CollectorFormModal, HandoverModal } from './collector-modals';
 import { DEFAULT_CEILING, dateTime, money, tillColor } from './format';
 
-const statusBadge: Record<string, { label: string; color: string }> = {
-  active: { label: 'Actif', color: 'green' },
-  suspended: { label: 'Suspendu', color: 'red' },
-  inactive: { label: 'Inactif', color: 'gray' },
+const statusBadge: Record<string, { label: string; tone: Tone }> = {
+  active: { label: 'Actif', tone: 'success' },
+  suspended: { label: 'Suspendu', tone: 'error' },
+  inactive: { label: 'Inactif', tone: 'neutral' },
+};
+
+const roleLabels: Record<string, string> = {
+  recruiter: 'Recruteur',
+  collector: 'Collecteur',
+  mixte: 'Mixte',
 };
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Action impossible.');
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Card withBorder radius="md" padding="lg">
-      <Text size="xs" c="dimmed" fw={700}>
-        {label}
-      </Text>
-      <Text fw={800} size="xl" mt={4}>
-        {value}
-      </Text>
-      {hint ? (
-        <Text size="xs" c="dimmed" mt={2}>
-          {hint}
-        </Text>
-      ) : null}
-    </Card>
-  );
-}
-
 function GapBadge({ gap }: { gap: number }) {
   if (gap === 0) {
     return (
-      <Badge color="green" variant="light">
-        Sans écart
-      </Badge>
+      <StatusBadge tone="success">Équilibrée</StatusBadge>
     );
   }
   return (
@@ -78,6 +70,13 @@ function GapBadge({ gap }: { gap: number }) {
 }
 
 function TillCell({ c }: { c: CollectorWithTill }) {
+  if (!c.till) {
+    return (
+      <Text size="sm" c="dimmed">
+        —
+      </Text>
+    );
+  }
   const { cashOnHand, ceiling } = c.till;
   return (
     <Stack gap={4} miw={150}>
@@ -109,17 +108,27 @@ function CollectorDrawer({ id, onClose }: { id: string | null; onClose: () => vo
       onClose={onClose}
       position="right"
       size="xl"
-      title={d ? `${d.collector.firstName} ${d.collector.lastName} · ${d.collector.station ?? 'Stand'}` : 'Collecteur'}
+      title={
+        d
+          ? `${d.collector.firstName} ${d.collector.lastName} · ${d.collector.zoneName ?? d.collector.station ?? d.collector.role}`
+          : 'Agent'
+      }
     >
       {query.isLoading ? <Loader /> : null}
       {query.error ? <Alert color="red">{errorText(query.error)}</Alert> : null}
       {d ? (
         <Stack>
           <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            <Stat label="En caisse" value={money(d.till.cashOnHand)} hint={`Plafond ${money(d.till.ceiling)}`} />
-            <Stat label="Encaissé (total)" value={money(d.till.totalCollected)} />
-            <Stat label="Remis à la patrouille" value={money(d.till.totalHandedOver)} />
-            <Stat label="Chauffeurs inscrits" value={String(d.registeredDrivers)} />
+            {d.till ? (
+              <>
+                <KpiCard label="En caisse" value={money(d.till.cashOnHand)} hint={`Plafond ${money(d.till.ceiling)}`} />
+                <KpiCard label="Encaissé (total)" value={money(d.till.totalCollected)} />
+                <KpiCard label="Remis à la patrouille" value={money(d.till.totalHandedOver)} />
+              </>
+            ) : (
+              <KpiCard label="Rôle" value={d.collector.role} />
+            )}
+            <KpiCard label="Chauffeurs inscrits" value={String(d.registeredDrivers)} />
           </SimpleGrid>
           <Text size="sm" c="dimmed">
             Identifiant app : {d.collector.phoneNumber} · réf. {d.collector.reference} · dernière connexion{' '}
@@ -135,7 +144,7 @@ function CollectorDrawer({ id, onClose }: { id: string | null; onClose: () => vo
               {d.recharges.length === 0 ? (
                 <Text c="dimmed">Aucune recharge espèces.</Text>
               ) : (
-                <Table striped>
+                <Table>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Date</Table.Th>
@@ -195,7 +204,7 @@ function CollectorDrawer({ id, onClose }: { id: string | null; onClose: () => vo
               {d.handovers.length === 0 ? (
                 <Text c="dimmed">Aucune remise à la patrouille.</Text>
               ) : (
-                <Table striped>
+                <Table>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Date</Table.Th>
@@ -225,7 +234,7 @@ function CollectorDrawer({ id, onClose }: { id: string | null; onClose: () => vo
               {d.closures.length === 0 ? (
                 <Text c="dimmed">Aucune clôture de journée.</Text>
               ) : (
-                <Table striped>
+                <Table>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Date</Table.Th>
@@ -281,7 +290,7 @@ export function CollectorsPage() {
       await refresh();
       notifications.show({
         color: 'green',
-        title: 'Collecteur créé',
+        title: 'Agent créé',
         message: `${collector.firstName} ${collector.lastName} peut se connecter à FlexMo Agent avec ${collector.phoneNumber}.`,
       });
     },
@@ -293,7 +302,7 @@ export function CollectorsPage() {
     onSuccess: async () => {
       closeForm();
       await refresh();
-      notifications.show({ color: 'green', title: 'Collecteur mis à jour', message: 'Réglages enregistrés.' });
+      notifications.show({ color: 'green', title: 'Agent mis à jour', message: 'Réglages enregistrés.' });
     },
     onError: (error) => notifications.show({ color: 'red', title: 'Mise à jour impossible', message: errorText(error) }),
   });
@@ -312,164 +321,212 @@ export function CollectorsPage() {
     onError: (error) => notifications.show({ color: 'red', title: 'Remise impossible', message: errorText(error) }),
   });
 
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+
   const s = summaryQuery.data;
   const collectors = listQuery.data ?? [];
 
+  // La liste arrive complète : les filtres s'appliquent côté navigateur.
+  const needle = search.trim().toLowerCase();
+  const visible = collectors.filter(
+    (c) =>
+      (!role || c.role === role) &&
+      (!zone || c.zoneName === zone) &&
+      (!needle ||
+        [c.firstName, c.lastName, c.phoneNumber, c.zoneName, c.station, c.reference]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(needle))
+  );
+  const zoneNames = [...new Set(collectors.map((c) => c.zoneName).filter((z): z is string => Boolean(z)))].sort();
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-            Stands en gare
-          </Text>
-          <Title order={2}>Stands & collecteurs</Title>
-          <Text c="dimmed" mt="sm">
-            Espèces encaissées par les collecteurs, remises à la patrouille et clôtures de journée.
-          </Text>
-        </div>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setFormOpen(true)}>
-          Nouveau collecteur
-        </Button>
-      </Group>
+      <PageHeader
+        title="Agents terrain et caisses"
+        context="Réseau FlexMo"
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={() => setFormOpen(true)}>
+            Nouvel agent
+          </Button>
+        }
+      />
 
-      <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Stat label="Collecteurs actifs" value={s ? String(s.collectors) : '—'} />
-        <Stat label="Espèces dans les stands" value={s ? money(s.cashOnHand) : '—'} hint="À récupérer par la patrouille" />
-        <Stat
+      <KpiGrid>
+        <KpiCard
+          label="Espèces dans les stands"
+          value={s ? money(s.cashOnHand) : '—'}
+          hint={s ? `${s.collectors} stands actifs (collecteurs et mixtes)` : 'À récupérer par la patrouille'}
+        />
+        <KpiCard
           label="Encaissé sur 24 h"
           value={s ? money(s.last24h.amount) : '—'}
+          tone="success"
           hint={s ? `${s.last24h.count} recharge(s)` : undefined}
         />
-        <Stat label="Remis à la patrouille" value={s ? money(s.handedOver) : '—'} hint="Depuis le début" />
-      </SimpleGrid>
+        <KpiCard label="Remis à la patrouille" value={s ? money(s.handedOver) : '—'} hint="Depuis le début" />
+        <KpiCard label="Agents" value={listQuery.data ? String(collectors.length) : '—'} hint="Tous profils" />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding={0}>
-        {listQuery.isLoading ? (
-          <Group p="lg">
-            <Loader size="sm" />
-          </Group>
-        ) : null}
-        {listQuery.error ? (
-          <Alert color="red" m="md">
-            {errorText(listQuery.error)}
-          </Alert>
-        ) : null}
-        {listQuery.data && collectors.length === 0 ? (
-          <Text c="dimmed" p="lg">
-            Aucun collecteur. Créez le premier pour ouvrir un stand.
-          </Text>
-        ) : null}
-        {collectors.length > 0 ? (
-          <Table.ScrollContainer minWidth={1120}>
-            <Table verticalSpacing="sm" highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Collecteur</Table.Th>
-                  <Table.Th>Stand</Table.Th>
-                  <Table.Th>Caisse</Table.Th>
-                  <Table.Th>Aujourd’hui</Table.Th>
-                  <Table.Th>Dernière remise</Table.Th>
-                  <Table.Th>Dernière clôture</Table.Th>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Th />
+      <TableCard
+        minWidth={900}
+        loading={listQuery.isLoading}
+        empty={visible.length === 0}
+        emptyMessage={
+          collectors.length === 0
+            ? 'Aucun agent. Créez le premier recruteur, collecteur ou mixte.'
+            : 'Aucun agent ne correspond aux filtres.'
+        }
+        error={listQuery.error ? errorText(listQuery.error) : null}
+        toolbar={
+          <>
+            <TextInput
+              aria-label="Rechercher un agent"
+              placeholder="Nom, téléphone, zone, stand..."
+              leftSection={<IconSearch size={16} />}
+              w={280}
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+            />
+            <Select
+              aria-label="Filtrer par profil"
+              placeholder="Tous les profils"
+              data={Object.entries(roleLabels).map(([value, label]) => ({ value, label }))}
+              value={role}
+              onChange={setRole}
+              clearable
+              w={180}
+            />
+            <Select
+              aria-label="Filtrer par zone"
+              placeholder="Toutes les zones"
+              data={zoneNames}
+              value={zone}
+              onChange={setZone}
+              clearable
+              searchable
+              w={220}
+            />
+          </>
+        }
+      >
+        <Table horizontalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Agent et profil</Table.Th>
+              <Table.Th>Zone · stand</Table.Th>
+              <Table.Th>Caisse actuelle</Table.Th>
+              <Table.Th ta="right">Aujourd’hui</Table.Th>
+              <Table.Th>Dernières remise et clôture</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th ta="right">Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {visible.map((c) => {
+              const st = statusBadge[c.status] ?? { label: c.status, tone: 'neutral' as Tone };
+              const stand = isStandAgentRole(c.role) && c.till;
+              return (
+                <Table.Tr key={c.id}>
+                  <Table.Td>
+                    <Text size="md" fw={500}>
+                      {c.firstName} {c.lastName}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {roleLabels[c.role] ?? c.role ?? '—'} · {c.phoneNumber}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" fw={500}>
+                      {c.zoneName ?? 'Non rattaché'}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {c.station ?? '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <TillCell c={c} />
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {stand ? (
+                      <>
+                        <Text size="sm" fw={600}>
+                          {money(c.till!.today.amount)}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {c.till!.today.count} recharge(s)
+                        </Text>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {stand && (c.till!.lastHandover || c.till!.lastClosure) ? (
+                      <Stack gap={4} align="flex-start">
+                        {c.till!.lastHandover ? (
+                          <Text size="xs" c="dimmed">
+                            Remise {money(c.till!.lastHandover.amount)} · {dateTime(c.till!.lastHandover.at)}
+                          </Text>
+                        ) : null}
+                        {c.till!.lastClosure ? (
+                          <Group gap={6} wrap="nowrap">
+                            <GapBadge gap={c.till!.lastClosure.gap} />
+                            <Text size="xs" c="dimmed">
+                              {dateTime(c.till!.lastClosure.at)}
+                            </Text>
+                          </Group>
+                        ) : null}
+                      </Stack>
+                    ) : (
+                      '—'
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap={4} wrap="nowrap" justify="flex-end">
+                      {stand ? (
+                        <Button
+                          size="xs"
+                          variant="default"
+                          leftSection={<IconCash size={14} />}
+                          disabled={c.till!.cashOnHand <= 0}
+                          onClick={() => setHandoverFor(c)}
+                        >
+                          Remise
+                        </Button>
+                      ) : null}
+                      <Tooltip label="Détail">
+                        <ActionIcon variant="subtle" color="gray" onClick={() => setDetailId(c.id)} aria-label="Détail">
+                          <IconEye size={18} />
+                        </ActionIcon>
+                      </Tooltip>
+                      <Tooltip label="Réglages">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          onClick={() => {
+                            setEditing(c);
+                            setFormOpen(true);
+                          }}
+                          aria-label="Réglages"
+                        >
+                          <IconSettings size={18} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Group>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {collectors.map((c) => {
-                  const st = statusBadge[c.status] ?? { label: c.status, color: 'gray' };
-                  return (
-                    <Table.Tr key={c.id}>
-                      <Table.Td>
-                        <Text size="sm" fw={600}>
-                          {c.firstName} {c.lastName}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {c.phoneNumber}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>{c.station ?? '—'}</Table.Td>
-                      <Table.Td>
-                        <TillCell c={c} />
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" fw={600}>
-                          {money(c.till.today.amount)}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {c.till.today.count} recharge(s)
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        {c.till.lastHandover ? (
-                          <>
-                            <Text size="sm">{money(c.till.lastHandover.amount)}</Text>
-                            <Text size="xs" c="dimmed">
-                              {dateTime(c.till.lastHandover.at)}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            —
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        {c.till.lastClosure ? (
-                          <Stack gap={2}>
-                            <GapBadge gap={c.till.lastClosure.gap} />
-                            <Text size="xs" c="dimmed">
-                              {dateTime(c.till.lastClosure.at)}
-                            </Text>
-                          </Stack>
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            —
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge color={st.color} variant="light">
-                          {st.label}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} wrap="nowrap" justify="flex-end">
-                          <Button
-                            size="xs"
-                            variant="light"
-                            leftSection={<IconCash size={14} />}
-                            disabled={c.till.cashOnHand <= 0}
-                            onClick={() => setHandoverFor(c)}
-                          >
-                            Remise
-                          </Button>
-                          <Tooltip label="Détail">
-                            <ActionIcon variant="subtle" onClick={() => setDetailId(c.id)} aria-label="Détail">
-                              <IconEye size={18} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Réglages">
-                            <ActionIcon
-                              variant="subtle"
-                              onClick={() => {
-                                setEditing(c);
-                                setFormOpen(true);
-                              }}
-                              aria-label="Réglages"
-                            >
-                              <IconSettings size={18} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        ) : null}
-      </Card>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
       <CollectorFormModal
         opened={formOpen}
@@ -481,7 +538,9 @@ export function CollectorsPage() {
         onUpdate={(id, payload) => updateMutation.mutate({ id, payload })}
       />
       <HandoverModal
-        collector={handoverFor ? { ...handoverFor, cashOnHand: handoverFor.till.cashOnHand } : null}
+        collector={
+          handoverFor?.till ? { ...handoverFor, cashOnHand: handoverFor.till.cashOnHand } : null
+        }
         isSubmitting={handoverMutation.isPending}
         onClose={() => setHandoverFor(null)}
         onSubmit={(id, amount, note) => handoverMutation.mutate({ id, amount, note })}

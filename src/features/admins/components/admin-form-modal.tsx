@@ -30,7 +30,7 @@ interface AdminFormModalProps {
 const roleOptions = [
   { value: 'admin', label: 'Admin' },
   { value: 'superadmin', label: 'Superadmin' },
-  { value: 'developer', label: 'Developer' },
+  { value: 'developer', label: 'Développeur' },
 ];
 
 const statusOptions = [
@@ -105,7 +105,7 @@ export function AdminFormModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={mode === 'create' ? 'Creer un admin' : 'Modifier un admin'}
+      title={mode === 'create' ? 'Créer un admin' : 'Modifier un admin'}
       centered
     >
       <Stack>
@@ -123,7 +123,7 @@ export function AdminFormModal({
           required
         />
         <TextInput
-          label="Telephone"
+          label="Téléphone"
           placeholder="+2250700000000"
           value={phoneNumber}
           onChange={(event) => setPhoneNumber(event.currentTarget.value)}
@@ -138,7 +138,7 @@ export function AdminFormModal({
           />
         ) : null}
         <Select
-          label="Role"
+          label="Rôle"
           data={roleOptions}
           value={role}
           onChange={(value) => setRole((value as AdminRole) || 'admin')}
@@ -154,7 +154,7 @@ export function AdminFormModal({
               allowDeselect={false}
             />
             <Checkbox
-              label="Compte verifie"
+              label="Compte vérifié"
               checked={verified}
               onChange={(event) => setVerified(event.currentTarget.checked)}
             />
@@ -165,7 +165,7 @@ export function AdminFormModal({
             Annuler
           </Button>
           <Button onClick={handleSubmit} loading={isSubmitting} disabled={isDisabled}>
-            {mode === 'create' ? 'Creer' : 'Enregistrer'}
+            {mode === 'create' ? 'Créer' : 'Enregistrer'}
           </Button>
         </Group>
       </Stack>

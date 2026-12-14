@@ -1,18 +1,15 @@
 import { useMemo, useState } from 'react';
-import {
-  Badge,
-  Button,
-  Card,
-  Group,
-  Select,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Badge, Button, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
+
+import { AppFamilyTabs } from '@/features/navigation/components/app-family-tabs';
+import { formatDateTime, formatNumber } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { MOCK_APP_VERSIONS, MOCK_VERSION_ADOPTIONS } from '../mocks';
 import type {
@@ -22,16 +19,7 @@ import type {
 } from '../types';
 import { PublishVersionModal } from './publish-version-modal';
 
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(value))
-    : '-';
-
-const formatSize = (bytes: number) =>
-  `${(bytes / 1_000_000).toFixed(1)} Mo`;
+const formatSize = (bytes: number) => `${formatNumber(bytes / 1_000_000, 1)} Mo`;
 
 export function AppVersionsPage() {
   const [versions, setVersions] = useState<AppVersion[]>(MOCK_APP_VERSIONS);
@@ -115,110 +103,108 @@ export function AppVersionsPage() {
     });
   };
 
+  const totalDownloads = versions.reduce((sum, item) => sum + item.downloadCount, 0);
+  const upToDateCount = adoptions.filter(
+    (item) => item.installedVersion === currentVersion?.version
+  ).length;
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>Versions app</Title>
-          <Text c="dimmed" size="sm">
-            Secours Play Store — publier des APK OTP Pay + suivre les
-            téléchargements.
+      <PageHeader
+        title="Versions app"
+        superadmin
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={() => setIsModalOpen(true)}>
+            Publier une version
+          </Button>
+        }
+      />
+      <AppFamilyTabs />
+
+      <Text c="dimmed" size="sm">
+        Secours Play Store — publier des APK OTP Pay + suivre les téléchargements.
+      </Text>
+
+      <KpiGrid>
+        <KpiCard label="Version courante" value={`v${currentVersion?.version ?? '—'}`} tone="info" />
+        <KpiCard label="Versions publiées" value={formatNumber(versions.length)} />
+        <KpiCard label="Téléchargements (toutes versions)" value={formatNumber(totalDownloads)} />
+        <KpiCard
+          label="Chauffeurs sur la version courante"
+          value={`${formatNumber(upToDateCount)} / ${formatNumber(adoptions.length)}`}
+        />
+      </KpiGrid>
+
+      <SectionCard
+        title={`Version courante : v${currentVersion?.version ?? '—'}`}
+        action={<StatusBadge tone="success">Courante</StatusBadge>}
+      >
+        <Stack gap="sm">
+          <InfoList
+            rows={[
+              { label: 'Publiée le', value: formatDateTime(currentVersion?.publishedAt) },
+              { label: 'Taille', value: currentVersion ? formatSize(currentVersion.apkSizeBytes) : '—' },
+              { label: 'Fichier', value: currentVersion?.apkFileName ?? '—' },
+            ]}
+          />
+          <Text size="sm" c="dimmed">
+            {currentVersion?.changelog}
           </Text>
-        </div>
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={() => setIsModalOpen(true)}
-        >
-          Publier une version
-        </Button>
-      </Group>
+        </Stack>
+      </SectionCard>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" align="flex-start">
-          <Stack gap={4}>
-            <Text size="sm" c="dimmed">
-              Version courante
-            </Text>
-            <Title order={3}>v{currentVersion?.version ?? '—'}</Title>
-            <Text size="sm">
-              Publiée le {formatDate(currentVersion?.publishedAt)} ·{' '}
-              {currentVersion
-                ? formatSize(currentVersion.apkSizeBytes)
-                : '-'}{' '}
-              · {currentVersion?.apkFileName ?? '-'}
-            </Text>
-            <Text size="sm" c="dimmed" maw={640}>
-              {currentVersion?.changelog}
-            </Text>
-          </Stack>
-          <Badge color="green" variant="light" size="lg">
-            Courante
-          </Badge>
-        </Group>
-      </Card>
-
-      <Card withBorder radius="md" padding="lg">
-        <Title order={4} mb="md">
-          Historique des versions
-        </Title>
-        <Table.ScrollContainer minWidth={720}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Version</Table.Th>
-                <Table.Th>Date</Table.Th>
-                <Table.Th>Changelog</Table.Th>
-                <Table.Th>Téléchargements</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th />
+      <TableCard title="Historique des versions">
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Version</Table.Th>
+              <Table.Th>Date</Table.Th>
+              <Table.Th>Changelog</Table.Th>
+              <Table.Th ta="right">Téléchargements</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {versions.map((item) => (
+              <Table.Tr key={item.id}>
+                <Table.Td>
+                  <Text size="sm" fw={600}>
+                    v{item.version}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {item.apkFileName}
+                  </Text>
+                </Table.Td>
+                <Table.Td className="tabular">{formatDateTime(item.publishedAt)}</Table.Td>
+                <Table.Td>
+                  <Text size="sm" lineClamp={2} maw={320}>
+                    {item.changelog}
+                  </Text>
+                </Table.Td>
+                <Table.Td ta="right">{formatNumber(item.downloadCount)}</Table.Td>
+                <Table.Td>
+                  <StatusBadge tone={item.isCurrent ? 'success' : 'neutral'}>
+                    {item.isCurrent ? 'Courante' : 'Ancienne'}
+                  </StatusBadge>
+                </Table.Td>
+                <Table.Td ta="right">
+                  {!item.isCurrent ? (
+                    <Button size="xs" variant="default" onClick={() => handleSetCurrent(item.id)}>
+                      Marquer courante
+                    </Button>
+                  ) : null}
+                </Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {versions.map((item) => (
-                <Table.Tr key={item.id}>
-                  <Table.Td>
-                    <Text fw={600}>v{item.version}</Text>
-                    <Text size="xs" c="dimmed">
-                      {item.apkFileName}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{formatDate(item.publishedAt)}</Table.Td>
-                  <Table.Td>
-                    <Text size="sm" lineClamp={2} maw={320}>
-                      {item.changelog}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{item.downloadCount}</Table.Td>
-                  <Table.Td>
-                    <Badge
-                      color={item.isCurrent ? 'green' : 'gray'}
-                      variant="light"
-                    >
-                      {item.isCurrent ? 'Courante' : 'Ancienne'}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    {!item.isCurrent ? (
-                      <Button
-                        size="xs"
-                        variant="light"
-                        onClick={() => handleSetCurrent(item.id)}
-                      >
-                        Marquer courante
-                      </Button>
-                    ) : null}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      </Card>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" mb="md" wrap="wrap">
-          <Title order={4}>Adoptions chauffeurs</Title>
-          <Group>
+      <TableCard
+        title="Adoptions chauffeurs"
+        toolbar={
+          <>
             <TextInput
               placeholder="Rechercher chauffeur / téléphone"
               leftSection={<IconSearch size={16} />}
@@ -230,45 +216,37 @@ export function AppVersionsPage() {
               data={versionFilterOptions}
               value={versionFilter}
               onChange={setVersionFilter}
-              w={180}
+              w={200}
               clearable={false}
             />
-          </Group>
-        </Group>
-        <Table.ScrollContainer minWidth={720}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Chauffeur</Table.Th>
-                <Table.Th>Téléphone</Table.Th>
-                <Table.Th>Version installée</Table.Th>
-                <Table.Th>Dernier téléchargement</Table.Th>
+          </>
+        }
+        empty={filteredAdoptions.length === 0}
+        emptyMessage="Aucune adoption pour ce filtre."
+      >
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Chauffeur</Table.Th>
+              <Table.Th>Téléphone</Table.Th>
+              <Table.Th>Version installée</Table.Th>
+              <Table.Th>Dernier téléchargement</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {filteredAdoptions.map((item) => (
+              <Table.Tr key={item.id}>
+                <Table.Td>{item.driverName}</Table.Td>
+                <Table.Td className="tabular">{item.phone}</Table.Td>
+                <Table.Td>
+                  <Badge variant="outline">v{item.installedVersion}</Badge>
+                </Table.Td>
+                <Table.Td className="tabular">{formatDateTime(item.lastDownloadAt)}</Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredAdoptions.map((item) => (
-                <Table.Tr key={item.id}>
-                  <Table.Td>{item.driverName}</Table.Td>
-                  <Table.Td>{item.phone}</Table.Td>
-                  <Table.Td>
-                    <Badge variant="outline">v{item.installedVersion}</Badge>
-                  </Table.Td>
-                  <Table.Td>{formatDate(item.lastDownloadAt)}</Table.Td>
-                </Table.Tr>
-              ))}
-              {filteredAdoptions.length === 0 ? (
-                <Table.Tr>
-                  <Table.Td colSpan={4}>
-                    <Text c="dimmed" ta="center" py="md">
-                      Aucune adoption pour ce filtre.
-                    </Text>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      </Card>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
       <PublishVersionModal
         opened={isModalOpen}

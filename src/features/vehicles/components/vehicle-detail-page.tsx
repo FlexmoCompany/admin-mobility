@@ -1,26 +1,27 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  Card,
-  Group,
-  Modal,
-  Pagination,
-  SimpleGrid,
-  Stack,
-  Table,
-  Text,
-  Tooltip,
-  Title,
-} from '@mantine/core';
+import { ActionIcon, Alert, Button, Grid, Group, Menu, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconEdit, IconPlus, IconUserMinus, IconUserPlus } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconDots,
+  IconEdit,
+  IconPlus,
+  IconTrash,
+  IconUserMinus,
+  IconUserPlus,
+} from '@tabler/icons-react';
 
 import { listDrivers } from '@/features/drivers/api/drivers-api';
 import type { DriverRecord } from '@/features/drivers/types';
 import { listPartners } from '@/features/partners/api/partners-api';
+import { formatDate, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import {
   assignVehicleDriver,
@@ -47,22 +48,27 @@ import type {
   VehicleStatus,
 } from '../types';
 
-const badgeColorByStatus: Record<VehicleStatus, string> = {
-  available: 'green',
-  assigned: 'blue',
-  maintenance: 'orange',
-  out_of_service: 'red',
+const toneByStatus: Record<VehicleStatus, Tone> = {
+  available: 'success',
+  assigned: 'info',
+  maintenance: 'warning',
+  out_of_service: 'error',
 };
 
-const formatDate = (value?: string) =>
-  value ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(value)) : '-';
+const labelByStatus: Record<VehicleStatus, string> = {
+  available: 'Disponible',
+  assigned: 'Assigné',
+  maintenance: 'Maintenance',
+  out_of_service: 'Hors service',
+};
 
-const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(value ?? 0);
+const toneByTaskStatus: Record<NonNullable<MaintenanceTaskRecord['status']>, Tone> = {
+  pending: 'warning',
+  scheduled: 'info',
+  in_progress: 'info',
+  completed: 'success',
+  cancelled: 'neutral',
+};
 
 const formatFuelType = (value?: VehicleFuelType) => {
   switch (value) {
@@ -71,7 +77,7 @@ const formatFuelType = (value?: VehicleFuelType) => {
     case 'gasoline':
       return 'Essence';
     case 'electric':
-      return 'Electrique';
+      return 'Électrique';
     case 'hybrid':
       return 'Hybride';
     default:
@@ -96,7 +102,7 @@ const formatTaskType = (value?: MaintenanceTaskRecord['type']) => {
     case 'inspection':
       return 'Inspection';
     case 'repair':
-      return 'Reparation';
+      return 'Réparation';
     case 'other':
       return 'Autre';
     default:
@@ -109,13 +115,13 @@ const formatTaskStatus = (value?: MaintenanceTaskRecord['status']) => {
     case 'pending':
       return 'En attente';
     case 'scheduled':
-      return 'Planifie';
+      return 'Planifié';
     case 'in_progress':
       return 'En cours';
     case 'completed':
-      return 'Termine';
+      return 'Terminé';
     case 'cancelled':
-      return 'Annule';
+      return 'Annulé';
     default:
       return '-';
   }
@@ -132,18 +138,17 @@ const describeConfirmAction = (action: ConfirmAction | null) => {
   }
 
   if (action.type === 'status') {
-    return { title: 'Changer le statut', body: `Le statut passera a ${action.nextStatus}.`, confirmLabel: 'Mettre a jour' };
+    return { title: 'Changer le statut', body: `Le statut passera à « ${labelByStatus[action.nextStatus]} ».`, confirmLabel: 'Mettre à jour' };
   }
 
   if (action.type === 'deleteTask') {
-    return { title: 'Supprimer la tache', body: 'La tache de maintenance sera supprimee.', confirmLabel: 'Supprimer' };
+    return { title: 'Supprimer la tâche', body: 'La tâche de maintenance sera supprimée.', confirmLabel: 'Supprimer' };
   }
 
-  return { title: 'Completer la tache', body: 'La tache passera au statut termine.', confirmLabel: 'Completer' };
+  return { title: 'Compléter la tâche', body: 'La tâche passera au statut terminé.', confirmLabel: 'Compléter' };
 };
 
 export function VehicleDetailPage() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { vehicleId = '' } = useParams();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -159,7 +164,7 @@ export function VehicleDetailPage() {
     queryFn: async () => {
       const response = await getVehicleById(vehicleId);
       if (!response.success || !response.data?.vehicle) {
-        throw new Error('Chargement du vehicule impossible.');
+        throw new Error('Chargement du véhicule impossible.');
       }
       return response.data;
     },
@@ -172,7 +177,7 @@ export function VehicleDetailPage() {
     queryFn: async () => {
       const response = await listVehicleMaintenanceTasks(vehicleId, tasksPage, 10);
       if (!response.success) {
-        throw new Error('Chargement des taches de maintenance impossible.');
+        throw new Error('Chargement des tâches de maintenance impossible.');
       }
       return response.data;
     },
@@ -217,7 +222,7 @@ export function VehicleDetailPage() {
     mutationFn: async (payload: UpdateVehiclePayload) => {
       const response = await updateVehicle(vehicleId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour vehicule impossible.');
+        throw new Error(response.message || 'Mise à jour véhicule impossible.');
       }
       return response;
     },
@@ -225,16 +230,16 @@ export function VehicleDetailPage() {
       setIsEditModalOpen(false);
       notifications.show({
         color: 'green',
-        title: 'Vehicule mis a jour',
-        message: response.message || 'Les informations du vehicule ont ete mises a jour.',
+        title: 'Véhicule mis à jour',
+        message: response.message || 'Les informations du véhicule ont été mises à jour.',
       });
       refreshVehicle();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
-        message: error instanceof Error ? error.message : 'La mise a jour du vehicule a echoue.',
+        title: 'Mise à jour impossible',
+        message: error instanceof Error ? error.message : 'La mise à jour du véhicule a échoué.',
       });
     },
   });
@@ -251,8 +256,8 @@ export function VehicleDetailPage() {
       setConfirmAction(null);
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut du vehicule a ete modifie.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut du véhicule a été modifié.',
       });
       refreshVehicle();
     },
@@ -260,7 +265,7 @@ export function VehicleDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Action impossible',
-        message: error instanceof Error ? error.message : 'Le statut n a pas pu etre modifie.',
+        message: error instanceof Error ? error.message : 'Le statut n’a pas pu être modifié.',
       });
     },
   });
@@ -276,8 +281,8 @@ export function VehicleDetailPage() {
     onSuccess: (response) => {
       notifications.show({
         color: 'green',
-        title: 'Conducteur affecte',
-        message: response.message || 'Le conducteur a ete affecte au vehicule.',
+        title: 'Conducteur affecté',
+        message: response.message || 'Le conducteur a été affecté au véhicule.',
       });
       setAssignmentOpen(false);
       refreshVehicle();
@@ -286,7 +291,7 @@ export function VehicleDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Affectation impossible',
-        message: error instanceof Error ? error.message : 'Le conducteur n a pas pu etre affecte.',
+        message: error instanceof Error ? error.message : 'Le conducteur n’a pas pu être affecté.',
       });
     },
   });
@@ -302,8 +307,8 @@ export function VehicleDetailPage() {
     onSuccess: (response) => {
       notifications.show({
         color: 'green',
-        title: 'Conducteur retire',
-        message: response.message || 'Le conducteur a ete retire du vehicule.',
+        title: 'Conducteur retiré',
+        message: response.message || 'Le conducteur a été retiré du véhicule.',
       });
       setAssignmentOpen(false);
       refreshVehicle();
@@ -312,7 +317,7 @@ export function VehicleDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Retrait impossible',
-        message: error instanceof Error ? error.message : 'Le conducteur n a pas pu etre retire.',
+        message: error instanceof Error ? error.message : 'Le conducteur n’a pas pu être retiré.',
       });
     },
   });
@@ -321,7 +326,7 @@ export function VehicleDetailPage() {
     mutationFn: async (payload: CreateMaintenanceTaskPayload) => {
       const response = await createVehicleMaintenanceTask(vehicleId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Creation tache impossible.');
+        throw new Error(response.message || 'Création tâche impossible.');
       }
       return response;
     },
@@ -330,16 +335,16 @@ export function VehicleDetailPage() {
       setSelectedTask(null);
       notifications.show({
         color: 'green',
-        title: 'Tache ajoutee',
-        message: response.message || 'La tache de maintenance a ete creee.',
+        title: 'Tâche ajoutée',
+        message: response.message || 'La tâche de maintenance a été créée.',
       });
       refreshVehicle();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Creation impossible',
-        message: error instanceof Error ? error.message : 'La tache de maintenance a echoue.',
+        title: 'Création impossible',
+        message: error instanceof Error ? error.message : 'La tâche de maintenance a échoué.',
       });
     },
   });
@@ -348,7 +353,7 @@ export function VehicleDetailPage() {
     mutationFn: async ({ taskId, payload }: { taskId: string; payload: UpdateMaintenanceTaskPayload }) => {
       const response = await updateVehicleMaintenanceTask(vehicleId, taskId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour tache impossible.');
+        throw new Error(response.message || 'Mise à jour tâche impossible.');
       }
       return response;
     },
@@ -357,16 +362,16 @@ export function VehicleDetailPage() {
       setSelectedTask(null);
       notifications.show({
         color: 'green',
-        title: 'Tache mise a jour',
-        message: response.message || 'La tache de maintenance a ete mise a jour.',
+        title: 'Tâche mise à jour',
+        message: response.message || 'La tâche de maintenance a été mise à jour.',
       });
       refreshVehicle();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
-        message: error instanceof Error ? error.message : 'La mise a jour de la tache a echoue.',
+        title: 'Mise à jour impossible',
+        message: error instanceof Error ? error.message : 'La mise à jour de la tâche a échoué.',
       });
     },
   });
@@ -375,7 +380,7 @@ export function VehicleDetailPage() {
     mutationFn: async (taskId: string) => {
       const response = await deleteVehicleMaintenanceTask(vehicleId, taskId);
       if (!response.success) {
-        throw new Error(response.message || 'Suppression tache impossible.');
+        throw new Error(response.message || 'Suppression tâche impossible.');
       }
       return response;
     },
@@ -383,8 +388,8 @@ export function VehicleDetailPage() {
       setConfirmAction(null);
       notifications.show({
         color: 'green',
-        title: 'Tache supprimee',
-        message: response.message || 'La tache de maintenance a ete supprimee.',
+        title: 'Tâche supprimée',
+        message: response.message || 'La tâche de maintenance a été supprimée.',
       });
       refreshVehicle();
     },
@@ -392,7 +397,7 @@ export function VehicleDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Suppression impossible',
-        message: error instanceof Error ? error.message : 'La tache n a pas pu etre supprimee.',
+        message: error instanceof Error ? error.message : 'La tâche n’a pas pu être supprimée.',
       });
     },
   });
@@ -401,7 +406,7 @@ export function VehicleDetailPage() {
     mutationFn: async (taskId: string) => {
       const response = await completeVehicleMaintenanceTask(vehicleId, taskId, {});
       if (!response.success) {
-        throw new Error(response.message || 'Completion impossible.');
+        throw new Error(response.message || 'Complétion impossible.');
       }
       return response;
     },
@@ -409,8 +414,8 @@ export function VehicleDetailPage() {
       setConfirmAction(null);
       notifications.show({
         color: 'green',
-        title: 'Tache completee',
-        message: response.message || 'La tache de maintenance est terminee.',
+        title: 'Tâche complétée',
+        message: response.message || 'La tâche de maintenance est terminée.',
       });
       refreshVehicle();
     },
@@ -418,7 +423,7 @@ export function VehicleDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Action impossible',
-        message: error instanceof Error ? error.message : 'La tache n a pas pu etre completee.',
+        message: error instanceof Error ? error.message : 'La tâche n’a pas pu être complétée.',
       });
     },
   });
@@ -467,10 +472,13 @@ export function VehicleDetailPage() {
     await completeTaskMutation.mutateAsync(confirmAction.task._id);
   };
 
+  const back = { to: '/vehicles', label: 'Véhicules' };
+
   if (vehicleQuery.isLoading) {
     return (
       <Stack gap="lg">
-        <Text c="dimmed">Chargement du vehicule...</Text>
+        <PageHeader title="Véhicule" back={back} />
+        <Text c="dimmed">Chargement du véhicule...</Text>
       </Stack>
     );
   }
@@ -478,226 +486,192 @@ export function VehicleDetailPage() {
   if (vehicleQuery.isError || !vehicle) {
     return (
       <Stack gap="lg">
-        <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate('/vehicles')}>
-          Retour a la liste
-        </Button>
-        <Card withBorder radius="md" padding="lg">
-          <Text c="red">Impossible de charger le detail de ce vehicule.</Text>
-        </Card>
+        <PageHeader title="Véhicule" back={back} />
+        <Alert color="red">Impossible de charger le détail de ce véhicule.</Alert>
       </Stack>
     );
   }
 
+  const vehicleStatus = vehicle.status ?? 'available';
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate('/vehicles')}>
-            Retour a la liste
-          </Button>
-          <Title order={2} mt="xs">
-            {buildVehicleLabel(vehicle)}
-          </Title>
-          <Group gap="sm" mt="sm">
-            <Badge color={badgeColorByStatus[vehicle.status ?? 'available']} variant="light">
-              {vehicle.status ?? 'available'}
-            </Badge>
-            <Badge color="gray" variant="light">
-              {vehicle.company?.companyInfos?.name || vehicle.company?.reference || '-'}
-            </Badge>
-          </Group>
-        </div>
-        <Group>
-          <Tooltip label="Modifier les informations du vehicule">
-            <Button variant="default" leftSection={<IconEdit size={16} />} onClick={() => setIsEditModalOpen(true)}>
-              Modifier
-            </Button>
-          </Tooltip>
-          <Tooltip label="Affecter ou retirer un conducteur">
-            <Button
-              variant="default"
-              leftSection={vehicle.assignedDriver ? <IconUserMinus size={16} /> : <IconUserPlus size={16} />}
-              onClick={() => setAssignmentOpen(true)}
-            >
-              Conducteur
-            </Button>
-          </Tooltip>
-          <Tooltip label="Changer le statut du vehicule">
-            <Button color="dark" onClick={() => setConfirmAction({ type: 'status', nextStatus })}>
-              Statut
-            </Button>
-          </Tooltip>
-        </Group>
-      </Group>
+      <PageHeader
+        title={buildVehicleLabel(vehicle)}
+        back={back}
+        status={<StatusBadge tone={toneByStatus[vehicleStatus]}>{labelByStatus[vehicleStatus]}</StatusBadge>}
+        actions={
+          <>
+            <Tooltip label="Changer le statut du véhicule">
+              <Button variant="default" onClick={() => setConfirmAction({ type: 'status', nextStatus })}>
+                Statut
+              </Button>
+            </Tooltip>
+            <Tooltip label="Affecter ou retirer un conducteur">
+              <Button
+                variant="default"
+                leftSection={vehicle.assignedDriver ? <IconUserMinus size={16} /> : <IconUserPlus size={16} />}
+                onClick={() => setAssignmentOpen(true)}
+              >
+                Conducteur
+              </Button>
+            </Tooltip>
+            <Tooltip label="Modifier les informations du véhicule">
+              <Button leftSection={<IconEdit size={16} />} onClick={() => setIsEditModalOpen(true)}>
+                Modifier
+              </Button>
+            </Tooltip>
+          </>
+        }
+      />
 
-      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Informations vehicule
-          </Title>
-          <Table>
-            <Table.Tbody>
-              <Table.Tr>
-                <Table.Th>Reference</Table.Th>
-                <Table.Td>{vehicle.reference || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Immatriculation</Table.Th>
-                <Table.Td>{vehicle.licensePlate || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>VIN</Table.Th>
-                <Table.Td>{vehicle.vin || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Carburant</Table.Th>
-                <Table.Td>{formatFuelType(vehicle.fuelType)}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Kilometrage</Table.Th>
-                <Table.Td>{vehicle.mileage ?? 0}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Cree le</Table.Th>
-                <Table.Td>{formatDate(vehicle.createdAt)}</Table.Td>
-              </Table.Tr>
-            </Table.Tbody>
-          </Table>
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Conducteur assigne
-          </Title>
-          {vehicle.assignedDriver ? (
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <TableCard
+            title="Maintenance"
+            description={`${formatNumber(maintenanceSummary?.upcomingTasks ?? 0)} à venir, ${formatNumber(maintenanceSummary?.overdueTasks ?? 0)} en retard`}
+            actions={
+              <Tooltip label="Ajouter une tâche de maintenance">
+                <Button
+                  leftSection={<IconPlus size={16} />}
+                  onClick={() => {
+                    setTaskModalMode('create');
+                    setSelectedTask(null);
+                    setTaskModalOpen(true);
+                  }}
+                >
+                  Ajouter
+                </Button>
+              </Tooltip>
+            }
+            minWidth={700}
+            loading={tasksQuery.isLoading}
+            empty={tasks.length === 0}
+            emptyMessage="Aucune tâche de maintenance."
+            error={tasksQuery.isError ? 'Chargement des tâches de maintenance impossible.' : null}
+            pagination={
+              tasksPagination
+                ? {
+                    page: tasksPage,
+                    limit: tasksPagination.limit ?? 10,
+                    total: tasksPagination.total,
+                    totalPages: tasksPagination.totalPages || 1,
+                    noun: 'tâches',
+                    onChange: setTasksPage,
+                  }
+                : undefined
+            }
+          >
             <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Type</Table.Th>
+                  <Table.Th>Description</Table.Th>
+                  <Table.Th>Échéance</Table.Th>
+                  <Table.Th>Statut</Table.Th>
+                  <Table.Th ta="right">Coût estimé</Table.Th>
+                  <Table.Th ta="right">Actions</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
               <Table.Tbody>
-                <Table.Tr>
-                  <Table.Th>Nom</Table.Th>
-                  <Table.Td>{buildDriverLabel(vehicle.assignedDriver)}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Reference</Table.Th>
-                  <Table.Td>{vehicle.assignedDriver.reference || '-'}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Telephone</Table.Th>
-                  <Table.Td>{vehicle.assignedDriver.phoneNumber || '-'}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Email</Table.Th>
-                  <Table.Td>{vehicle.assignedDriver.email || '-'}</Table.Td>
-                </Table.Tr>
+                {tasks.map((task) => (
+                  <Table.Tr key={task._id}>
+                    <Table.Td>{formatTaskType(task.type)}</Table.Td>
+                    <Table.Td>{task.description || '—'}</Table.Td>
+                    <Table.Td>{formatDate(task.dueDate)}</Table.Td>
+                    <Table.Td>
+                      {task.status ? (
+                        <StatusBadge tone={toneByTaskStatus[task.status]}>
+                          {formatTaskStatus(task.status)}
+                        </StatusBadge>
+                      ) : (
+                        '—'
+                      )}
+                    </Table.Td>
+                    <Table.Td ta="right">{formatXof(task.estimatedCost)}</Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap" justify="flex-end">
+                        <Tooltip label="Modifier la tâche">
+                          <Button
+                            variant="default"
+                            size="xs"
+                            onClick={() => {
+                              setTaskModalMode('edit');
+                              setSelectedTask(task);
+                              setTaskModalOpen(true);
+                            }}
+                          >
+                            Modifier
+                          </Button>
+                        </Tooltip>
+                        <Menu position="bottom-end" width={200}>
+                          <Menu.Target>
+                            <ActionIcon variant="subtle" color="gray" aria-label="Autres actions">
+                              <IconDots size={16} />
+                            </ActionIcon>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item
+                              leftSection={<IconCheck size={15} />}
+                              disabled={task.status === 'completed'}
+                              onClick={() => setConfirmAction({ type: 'completeTask', task })}
+                            >
+                              Compléter la tâche
+                            </Menu.Item>
+                            <Menu.Item
+                              color="red"
+                              leftSection={<IconTrash size={15} />}
+                              onClick={() => setConfirmAction({ type: 'deleteTask', task })}
+                            >
+                              Supprimer la tâche
+                            </Menu.Item>
+                          </Menu.Dropdown>
+                        </Menu>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
               </Table.Tbody>
             </Table>
-          ) : (
-            <Text c="dimmed">Aucun conducteur n est actuellement assigne.</Text>
-          )}
-        </Card>
-      </SimpleGrid>
+          </TableCard>
+        </Grid.Col>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" align="flex-start" mb="md">
-          <div>
-            <Title order={4}>Maintenance</Title>
-            <Text c="dimmed" size="sm" mt={4}>
-              {maintenanceSummary?.upcomingTasks ?? 0} a venir, {maintenanceSummary?.overdueTasks ?? 0} en retard
-            </Text>
-          </div>
-          <Tooltip label="Ajouter une tache de maintenance">
-            <Button
-              leftSection={<IconPlus size={16} />}
-              onClick={() => {
-                setTaskModalMode('create');
-                setSelectedTask(null);
-                setTaskModalOpen(true);
-              }}
-            >
-              Ajouter
-            </Button>
-          </Tooltip>
-        </Group>
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="lg">
+            <SectionCard title="Informations véhicule">
+              <InfoList
+                rows={[
+                  { label: 'Référence', value: vehicle.reference || '—' },
+                  {
+                    label: 'Partenaire',
+                    value: vehicle.company?.companyInfos?.name || vehicle.company?.reference || '—',
+                  },
+                  { label: 'Immatriculation', value: vehicle.licensePlate || '—' },
+                  { label: 'VIN', value: vehicle.vin || '—' },
+                  { label: 'Carburant', value: formatFuelType(vehicle.fuelType) },
+                  { label: 'Kilométrage', value: `${formatNumber(vehicle.mileage ?? 0)} km` },
+                  { label: 'Créé le', value: formatDate(vehicle.createdAt) },
+                ]}
+              />
+            </SectionCard>
 
-        <Table.ScrollContainer minWidth={860}>
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Type</Table.Th>
-                <Table.Th>Description</Table.Th>
-                <Table.Th>Echeance</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th>Cout estime</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {tasks.map((task) => (
-                <Table.Tr key={task._id}>
-                  <Table.Td>{formatTaskType(task.type)}</Table.Td>
-                  <Table.Td>{task.description || '-'}</Table.Td>
-                  <Table.Td>{formatDate(task.dueDate)}</Table.Td>
-                  <Table.Td>{formatTaskStatus(task.status)}</Table.Td>
-                  <Table.Td>{formatCurrency(task.estimatedCost)}</Table.Td>
-                  <Table.Td>
-                    <Group gap="xs" wrap="nowrap">
-                      <Tooltip label="Modifier la tache">
-                        <Button
-                          variant="default"
-                          size="xs"
-                          onClick={() => {
-                            setTaskModalMode('edit');
-                            setSelectedTask(task);
-                            setTaskModalOpen(true);
-                          }}
-                        >
-                          Editer
-                        </Button>
-                      </Tooltip>
-                      <Tooltip label="Completer la tache">
-                        <Button
-                          size="xs"
-                          color="green"
-                          variant="light"
-                          disabled={task.status === 'completed'}
-                          onClick={() => setConfirmAction({ type: 'completeTask', task })}
-                        >
-                          Completer
-                        </Button>
-                      </Tooltip>
-                      <Tooltip label="Supprimer la tache">
-                        <Button
-                          size="xs"
-                          color="red"
-                          variant="light"
-                          onClick={() => setConfirmAction({ type: 'deleteTask', task })}
-                        >
-                          Supprimer
-                        </Button>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-              {tasks.length === 0 && !tasksQuery.isLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={6}>
-                    <Text c="dimmed">Aucune tache de maintenance.</Text>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-
-        {tasksPagination ? (
-          <Group justify="space-between" mt="md">
-            <Text size="sm" c="dimmed">
-              Page {tasksPagination.page} / {tasksPagination.totalPages || 1} ({tasksPagination.total} taches)
-            </Text>
-            <Pagination value={tasksPage} onChange={setTasksPage} total={tasksPagination.totalPages || 1} />
-          </Group>
-        ) : null}
-      </Card>
+            <SectionCard title="Conducteur assigné">
+              {vehicle.assignedDriver ? (
+                <InfoList
+                  rows={[
+                    { label: 'Nom', value: buildDriverLabel(vehicle.assignedDriver) },
+                    { label: 'Référence', value: vehicle.assignedDriver.reference || '—' },
+                    { label: 'Téléphone', value: vehicle.assignedDriver.phoneNumber || '—' },
+                    { label: 'Email', value: vehicle.assignedDriver.email || '—' },
+                  ]}
+                />
+              ) : (
+                <Text c="dimmed">Aucun conducteur n’est actuellement assigné.</Text>
+              )}
+            </SectionCard>
+          </Stack>
+        </Grid.Col>
+      </Grid>
 
       <VehicleFormModal
         opened={isEditModalOpen}
@@ -748,19 +722,19 @@ export function VehicleDetailPage() {
         }}
       />
 
-      <Modal opened={Boolean(confirmAction)} onClose={() => setConfirmAction(null)} title={confirmCopy.title} centered>
-        <Stack>
-          <Text>{confirmCopy.body}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmAction(null)}>
-              Annuler
-            </Button>
-            <Button color="dark" onClick={() => void handleConfirm()} loading={isWorking}>
-              {confirmCopy.confirmLabel}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmModal
+        opened={Boolean(confirmAction)}
+        title={confirmCopy.title}
+        body={confirmCopy.body}
+        confirmLabel={confirmCopy.confirmLabel}
+        danger={
+          confirmAction?.type === 'deleteTask' ||
+          (confirmAction?.type === 'status' && confirmAction.nextStatus === 'out_of_service')
+        }
+        loading={isWorking}
+        onConfirm={() => void handleConfirm()}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }

@@ -10,7 +10,7 @@ const toneByStatus: Record<string, CockpitSignalTone> = {
 };
 
 const titleByStatus: Record<string, string> = {
-  failed: 'Allocation en echec',
+  failed: 'Allocation en échec',
   queued: 'Allocation en file',
   processing: 'Allocation en cours',
   success: 'Allocation traitee',

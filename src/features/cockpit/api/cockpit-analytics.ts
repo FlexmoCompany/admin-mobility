@@ -148,7 +148,7 @@ export async function getCockpitAnalytics(
     { name: 'Abouties', value: stats?.success ?? 0, color: 'teal.6' },
     { name: 'En file', value: stats?.queued ?? 0, color: 'blue.5' },
     { name: 'En cours', value: stats?.processing ?? 0, color: 'yellow.6' },
-    { name: 'En echec', value: stats?.failed ?? 0, color: 'red.6' },
+    { name: 'En échec', value: stats?.failed ?? 0, color: 'red.6' },
   ].filter((slice) => slice.value > 0);
 
   return {
