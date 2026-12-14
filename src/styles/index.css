@@ -114,6 +114,39 @@ tr.fm-row-selected:hover {
   color: inherit;
 }
 
+/* Barre repliée : l'icône est centrée et le compteur se pose dans son coin. */
+.admin-nav-link.collapsed {
+  position: relative;
+  justify-content: center;
+  padding: 9px 0;
+}
+
+.admin-nav-count {
+  position: absolute;
+  top: 0;
+  right: 2px;
+}
+
+.admin-nav-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--fm-border);
+  border-radius: 8px;
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-caption);
+}
+
+.admin-nav-search:hover {
+  border-color: var(--fm-border-strong);
+}
+
+.admin-nav-search.collapsed {
+  justify-content: center;
+}
+
 /* Cartes et listes */
 .fm-card-head {
   padding: var(--mantine-spacing-md);

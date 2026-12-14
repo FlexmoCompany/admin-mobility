@@ -1,11 +1,14 @@
 import { useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { AppShell, Burger, Group } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { ActionIcon, AppShell, Burger, Group } from '@mantine/core';
+import { useDisclosure, useLocalStorage, useMediaQuery } from '@mantine/hooks';
+import { spotlight } from '@mantine/spotlight';
+import { IconSearch } from '@tabler/icons-react';
 
 import { useUiStore } from '@/app/store/ui-store';
 import { INTERNAL_NAV_ITEMS } from '@/config/navigation';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { GlobalSearch } from '@/features/navigation/components/global-search';
 import { Sidebar } from '@/features/navigation/components/sidebar';
 import { PAGE_HEADER_SLOT } from '@/shared/ui/page-header';
 
@@ -21,6 +24,15 @@ export function AppShellLayout() {
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
   const setActiveRoute = useUiStore((state) => state.setActiveRoute);
   const operator = useAuthStore((state) => state.operator);
+  // Lus dès le premier rendu : sinon la barre apparaît dépliée puis se replie.
+  const [savedCollapsed, setSavedCollapsed] = useLocalStorage({
+    key: 'fuel-ops-sidebar-collapsed',
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
+  const desktop = useMediaQuery('(min-width: 62em)', undefined, { getInitialValueInEffect: false });
+  // Sur mobile, le tiroir reste toujours complet.
+  const collapsed = savedCollapsed && Boolean(desktop);
   const visibleNavItems = useMemo(
     () =>
       INTERNAL_NAV_ITEMS.filter(
@@ -38,7 +50,7 @@ export function AppShellLayout() {
     <AppShell
       header={{ height: 64 }}
       navbar={{
-        width: 256,
+        width: collapsed ? 72 : 256,
         breakpoint: 'md',
         collapsed: { mobile: !mobileOpened },
       }}
@@ -51,6 +63,9 @@ export function AppShellLayout() {
           <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="md" size="sm" />
           {/* Chaque page y place son titre et ses actions (PageHeader). */}
           <div id={PAGE_HEADER_SLOT} style={{ flex: 1, minWidth: 0, height: '100%', overflowX: 'auto' }} />
+          <ActionIcon variant="subtle" color="gray" hiddenFrom="md" aria-label="Rechercher" onClick={spotlight.open}>
+            <IconSearch size={18} />
+          </ActionIcon>
         </Group>
       </AppShell.Header>
 
@@ -60,8 +75,15 @@ export function AppShellLayout() {
             <Burger opened onClick={toggleMobile} size="sm" aria-label="Fermer le menu" />
           </Group>
         ) : null}
-        <Sidebar items={visibleNavItems} activePath={location.pathname} />
+        <Sidebar
+          items={visibleNavItems}
+          activePath={location.pathname}
+          collapsed={collapsed}
+          onToggleCollapsed={() => setSavedCollapsed(!savedCollapsed)}
+        />
       </AppShell.Navbar>
+
+      <GlobalSearch items={visibleNavItems} isSuperadmin={operator?.role === 'superadmin'} />
 
       <AppShell.Main className="admin-main">
         <Outlet />
