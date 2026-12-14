@@ -56,9 +56,11 @@ export function StandsPage() {
     onError,
   });
 
-  const renameMut = useMutation({
-    mutationFn: () => updateStand(editingId!, { name: name.trim() }),
+  const updateMut = useMutation({
+    mutationFn: () => updateStand(editingId!, { name: name.trim(), zoneId: zoneId! }),
     onSuccess: () => {
+      // Garder le stand visible si on filtrait sur l’ancienne zone.
+      if (zoneFilter && zoneId && zoneFilter !== zoneId) setZoneFilter(zoneId);
       setEditingId(null);
       setOpen(false);
       setName('');
@@ -159,10 +161,10 @@ export function StandsPage() {
                     <Table.Td>{moneyXof(s.cashOnHand)}</Table.Td>
                     <Table.Td>
                       <Group justify="flex-end">
-                        <Tooltip label="Renommer">
+                        <Tooltip label="Modifier">
                           <ActionIcon
                             variant="subtle"
-                            aria-label="Renommer"
+                            aria-label="Modifier"
                             onClick={() => {
                               setEditingId(s.id);
                               setName(s.name);
@@ -185,34 +187,34 @@ export function StandsPage() {
 
       <NameModal
         opened={open}
-        title={editingId ? 'Renommer le stand' : 'Nouveau stand'}
+        title={editingId ? 'Modifier le stand' : 'Nouveau stand'}
         name={name}
         onNameChange={setName}
         parentField={
-          editingId ? (
-            <Text size="sm" c="dimmed">
-              Zone : {zoneOptions.find((z) => z.value === zoneId)?.label ?? '—'}
-            </Text>
-          ) : (
-            <Select
-              label="Zone"
-              placeholder="Choisir une zone"
-              data={zoneOptions}
-              value={zoneId}
-              onChange={setZoneId}
-              searchable
-              required
-              nothingFoundMessage="Aucune zone"
-            />
-          )
+          <Select
+            label="Zone"
+            description={
+              zoneOptions.length < 2
+                ? 'Créez une autre zone (Paramètres → Zones) pour pouvoir déplacer ce stand.'
+                : 'Changer la zone déplace aussi les agents rattachés à ce stand.'
+            }
+            placeholder="Choisir une zone"
+            data={zoneOptions}
+            value={zoneId}
+            onChange={setZoneId}
+            searchable
+            allowDeselect={false}
+            required
+            nothingFoundMessage="Aucune zone"
+          />
         }
-        loading={createMut.isPending || renameMut.isPending}
-        invalid={!editingId && !zoneId}
+        loading={createMut.isPending || updateMut.isPending}
+        invalid={!zoneId}
         onClose={() => {
           setOpen(false);
           setEditingId(null);
         }}
-        onSubmit={() => (editingId ? renameMut.mutate() : createMut.mutate())}
+        onSubmit={() => (editingId ? updateMut.mutate() : createMut.mutate())}
         submitLabel={editingId ? 'Enregistrer' : 'Créer'}
       />
     </>

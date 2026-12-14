@@ -83,7 +83,7 @@ export const createStand = (zoneId: string, name: string) =>
 
 export const updateStand = (
   id: string,
-  payload: { name?: string; status?: 'active' | 'inactive' }
+  payload: { name?: string; status?: 'active' | 'inactive'; zoneId?: string }
 ) =>
   requestJson<{ stand: { id: string; name: string; zoneId: string; status: string } }>(
     'tiersService',

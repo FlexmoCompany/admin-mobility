@@ -91,10 +91,11 @@ export function CollectorFormModal({
   }, [collector, opened]);
 
   useEffect(() => {
-    if (!zoneId || !standId) return;
+    // Ne pas vider le stand tant que le territoire charge (sinon l’édition perd le stand).
+    if (!territoryQuery.isSuccess || !zoneId || !standId) return;
     const ok = (flat.standsByZone.get(zoneId) ?? []).some((s) => s.value === standId);
     if (!ok) setStandId(null);
-  }, [zoneId, standId, flat.standsByZone]);
+  }, [zoneId, standId, flat.standsByZone, territoryQuery.isSuccess]);
 
   const needsStand = isStandAgentRole(role);
   const ceilingValue = ceiling === '' ? null : Number(ceiling);
