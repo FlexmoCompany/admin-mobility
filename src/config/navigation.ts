@@ -35,11 +35,11 @@ export type AppRouteKey =
   | 'campaigns'
   | 'penalties'
   | 'admins'
-  | 'mobility-config'
+  | 'settings'
   | 'ab-test'
   | 'app-versions';
 
-export type NavSection = 'pilotage' | 'operations' | 'finance' | 'app' | 'admin';
+export type NavSection = 'pilotage' | 'operations' | 'finance' | 'app' | 'parametres' | 'admin';
 
 /** Rubriques de la barre latérale, dans l'ordre d'affichage. */
 export const NAV_SECTIONS: { key: NavSection; label: string }[] = [
@@ -47,6 +47,7 @@ export const NAV_SECTIONS: { key: NavSection; label: string }[] = [
   { key: 'operations', label: 'Opérations' },
   { key: 'finance', label: 'Finance' },
   { key: 'app', label: 'App chauffeur' },
+  { key: 'parametres', label: 'Paramètres' },
   { key: 'admin', label: 'Administration' },
 ];
 
@@ -128,9 +129,9 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
   {
     key: 'collectors',
     section: 'finance',
-    label: 'Stands & collecteurs',
+    label: 'Agents',
     href: '/collectors',
-    description: 'Caisses espèces des stands en gare',
+    description: 'Recruteurs, collecteurs, mixtes et caisses stand',
     icon: Store,
   },
   {
@@ -177,21 +178,20 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
     superadminOnly: true,
   },
   {
+    key: 'settings',
+    section: 'parametres',
+    label: 'Paramètres',
+    href: '/settings',
+    description: 'Territoire, config Mobility et référentiels',
+    icon: Settings2,
+  },
+  {
     key: 'admins',
     section: 'admin',
     label: 'Admins',
     href: '/admins',
     description: 'Gestion des comptes admin',
     icon: Users,
-    superadminOnly: true,
-  },
-  {
-    key: 'mobility-config',
-    section: 'app',
-    label: 'Config Mobility',
-    href: '/mobility-config',
-    description: 'Cashback, paliers, parrainage',
-    icon: Settings2,
     superadminOnly: true,
   },
   {

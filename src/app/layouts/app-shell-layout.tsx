@@ -33,7 +33,9 @@ import { Sidebar } from '@/features/navigation/components/sidebar';
 import { runtimeConfig } from '@/shared/api/config';
 
 const getRouteKeyFromPathname = (pathname: string) => {
-  const match = INTERNAL_NAV_ITEMS.find((item) => pathname.startsWith(item.href));
+  const match = [...INTERNAL_NAV_ITEMS]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   return match?.key ?? 'cockpit';
 };
 
@@ -55,7 +57,10 @@ export function AppShellLayout() {
 
   const activePath = location.pathname;
   const activeItem = useMemo(
-    () => visibleNavItems.find((item) => activePath.startsWith(item.href)),
+    () =>
+      [...visibleNavItems]
+        .sort((a, b) => b.href.length - a.href.length)
+        .find((item) => activePath === item.href || activePath.startsWith(`${item.href}/`)),
     [activePath, visibleNavItems]
   );
 
