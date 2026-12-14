@@ -13,6 +13,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconPencil } from '@tabler/icons-react';
 
+import { formatNumber } from '@/shared/lib/format';
 import {
   createZone,
   flattenCommunes,
@@ -138,8 +139,8 @@ export function ZonesPage() {
                 <Table.Tr>
                   <Table.Th>Nom</Table.Th>
                   <Table.Th>Commune</Table.Th>
-                  <Table.Th>Stands</Table.Th>
-                  <Table.Th>Agents</Table.Th>
+                  <Table.Th ta="right">Stands</Table.Th>
+                  <Table.Th ta="right">Agents</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -155,10 +156,10 @@ export function ZonesPage() {
                         {z.villeName}
                       </Text>
                     </Table.Td>
-                    <Table.Td>{z.standsCount}</Table.Td>
-                    <Table.Td>
+                    <Table.Td ta="right">{formatNumber(z.standsCount)}</Table.Td>
+                    <Table.Td ta="right">
                       <Text size="sm" fw={600}>
-                        {z.agents.total}
+                        {formatNumber(z.agents.total)}
                       </Text>
                       <Text size="xs" c="dimmed">
                         {z.agents.recruiter} rec. · {z.agents.collector} col. · {z.agents.mixte} mix.

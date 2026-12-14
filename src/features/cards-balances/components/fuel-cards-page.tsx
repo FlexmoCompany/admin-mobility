@@ -3,36 +3,36 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
+  Anchor,
   Badge,
-  Card,
+  Button,
   Group,
-  Pagination,
-  SimpleGrid,
+  Menu,
+  Select,
   Stack,
   Table,
   Text,
   TextInput,
-  Tooltip,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconBolt, IconEye, IconPower, IconSearch } from '@tabler/icons-react';
+import { IconDots, IconEye, IconPower, IconSearch } from '@tabler/icons-react';
+
+import { formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { AllocationModal } from './allocation-modal';
 import { allocateFuelCard, getFuelCardsStats, listFuelCards, updateFuelCardStatus } from '../api/fuel-cards-api';
 import type { AllocateFuelCardPayload, FuelCardRecord, ListFuelCardsParams } from '../types';
 
-const formatCurrency = (value?: number | null) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(value ?? 0);
-
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(value))
-    : '-';
+const SYNC: Record<string, { label: string; tone: Tone }> = {
+  success: { label: 'Synchro OK', tone: 'success' },
+  failed: { label: 'Synchro échouée', tone: 'error' },
+  stale: { label: 'Synchro ancienne', tone: 'warning' },
+  pending: { label: 'Synchro en attente', tone: 'neutral' },
+};
 
 export function FuelCardsPage() {
   const queryClient = useQueryClient();
@@ -97,11 +97,11 @@ export function FuelCardsPage() {
         color: response.data?.allocation?.status === 'failed' ? 'yellow' : 'green',
         title:
           response.data?.allocation?.status === 'failed'
-            ? 'Allocation a relancer'
-            : 'Solde alloue',
+            ? 'Allocation à relancer'
+            : 'Solde alloué',
         message:
           response.message ||
-          "L'allocation a ete creee avec succes.",
+          "L'allocation a été créée avec succès.",
       });
       setSelectedCard(null);
       refreshCards();
@@ -110,7 +110,7 @@ export function FuelCardsPage() {
       notifications.show({
         color: 'red',
         title: 'Allocation impossible',
-        message: error instanceof Error ? error.message : "L'allocation a echoue.",
+        message: error instanceof Error ? error.message : "L'allocation a échoué.",
       });
     },
   });
@@ -119,15 +119,15 @@ export function FuelCardsPage() {
     mutationFn: async (card: FuelCardRecord) => {
       const response = await updateFuelCardStatus(card._id, {isActive: !card.isActive});
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour du statut impossible.');
+        throw new Error(response.message || 'Mise à jour du statut impossible.');
       }
       return response;
     },
     onSuccess: () => {
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: 'Le statut de la carte a ete modifie.',
+        title: 'Statut mis à jour',
+        message: 'Le statut de la carte a été modifié.',
       });
       refreshCards();
     },
@@ -135,7 +135,7 @@ export function FuelCardsPage() {
       notifications.show({
         color: 'red',
         title: 'Statut impossible',
-        message: error instanceof Error ? error.message : 'La mise a jour a echoue.',
+        message: error instanceof Error ? error.message : 'La mise à jour a échoué.',
       });
     },
   });
@@ -146,195 +146,209 @@ export function FuelCardsPage() {
 
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>Cartes et soldes</Title>
-        <Text c="dimmed" mt={4}>
-          Supervision des cartes carburant, des soldes et des allocations.
-        </Text>
-      </div>
+      <PageHeader title="Cartes et soldes TotalEnergies" context="Instruments de paiement" />
 
-      <SimpleGrid cols={{base: 1, md: 4}} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cartes suivies
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.totalCards ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cartes actives
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.activeCards ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Solde total FlexMo
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(stats?.totalBalance)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Sync KO / stale
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.syncIssues ?? 0}
-          </Text>
-        </Card>
-      </SimpleGrid>
+      <KpiGrid>
+        <KpiCard label="Cartes suivies" value={formatNumber(stats?.totalCards)} />
+        <KpiCard label="Cartes actives" value={formatNumber(stats?.activeCards)} tone="success" />
+        <KpiCard label="Encours total FlexMo" value={formatXof(stats?.totalBalance)} tone="info" hint="Solde cumulé disponible" />
+        <KpiCard
+          label="Synchros en échec ou anciennes"
+          value={formatNumber(stats?.syncIssues)}
+          tone={(stats?.syncIssues ?? 0) > 0 ? 'error' : 'neutral'}
+        />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group wrap="wrap" mb="md">
-          <TextInput
-            placeholder="Rechercher conducteur ou partenaire..."
-            leftSection={<IconSearch size={16} />}
-            value={searchTerm}
-            onChange={(event) => {
-              setSearchTerm(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <TextInput
-            placeholder="Statut: active / inactive"
-            value={status}
-            onChange={(event) => {
-              setStatus((event.currentTarget.value as 'active' | 'inactive' | '') ?? '');
-              setPage(1);
-            }}
-          />
-          <TextInput
-            placeholder="Env: sandbox / production"
-            value={env}
-            onChange={(event) => {
-              setEnv((event.currentTarget.value as 'sandbox' | 'production' | '') ?? '');
-              setPage(1);
-            }}
-          />
-          <TextInput
-            placeholder="Reference partenaire"
-            value={companyRef}
-            onChange={(event) => {
-              setCompanyRef(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-        </Group>
+      <TableCard
+        minWidth={860}
+        loading={cardsQuery.isLoading}
+        empty={cards.length === 0}
+        emptyMessage="Aucune carte carburant trouvée."
+        error={cardsQuery.isError ? 'Chargement des cartes carburant impossible.' : null}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                limit: 10,
+                total: pagination.total,
+                totalPages: pagination.totalPages,
+                noun: 'cartes',
+                onChange: setPage,
+              }
+            : undefined
+        }
+        toolbar={
+          <>
+            <TextInput
+              aria-label="Rechercher une carte"
+              placeholder="Conducteur ou partenaire..."
+              leftSection={<IconSearch size={16} />}
+              w={260}
+              value={searchTerm}
+              onChange={(event) => {
+                setSearchTerm(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              aria-label="Filtrer par état de carte"
+              placeholder="Toutes les cartes"
+              data={[
+                { value: 'active', label: 'Actives' },
+                { value: 'inactive', label: 'Désactivées' },
+              ]}
+              value={status || null}
+              clearable
+              w={180}
+              onChange={(value) => {
+                setStatus((value as 'active' | 'inactive' | null) ?? '');
+                setPage(1);
+              }}
+            />
+            <Select
+              aria-label="Filtrer par environnement"
+              placeholder="Tous les environnements"
+              data={[
+                { value: 'production', label: 'Production' },
+                { value: 'sandbox', label: 'Sandbox' },
+              ]}
+              value={env || null}
+              clearable
+              w={210}
+              onChange={(value) => {
+                setEnv((value as 'sandbox' | 'production' | null) ?? '');
+                setPage(1);
+              }}
+            />
+            <TextInput
+              aria-label="Filtrer par référence partenaire"
+              placeholder="Référence partenaire"
+              w={200}
+              value={companyRef}
+              onChange={(event) => {
+                setCompanyRef(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+          </>
+        }
+      >
+        <Table horizontalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>N° de carte</Table.Th>
+              <Table.Th>Titulaire</Table.Th>
+              <Table.Th ta="right">Solde FlexMo</Table.Th>
+              <Table.Th ta="right">Solde Total</Table.Th>
+              <Table.Th>Dernier achat</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th ta="right">Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {cards.map((card) => {
+              const driverLabel =
+                [card.driver?.firstName, card.driver?.lastName].filter(Boolean).join(' ') ||
+                card.driver?.reference ||
+                '—';
+              const sync = SYNC[card.partnerSyncStatus || 'pending'] ?? SYNC.pending;
 
-        <Table.ScrollContainer minWidth={1180}>
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th fw={700}>Numéro de carte</Table.Th>
-                <Table.Th>Conducteur</Table.Th>
-                <Table.Th>Partenaire</Table.Th>
-                <Table.Th>Environnement</Table.Th>
-                <Table.Th>Statut carte</Table.Th>
-                <Table.Th>Solde FlexMo</Table.Th>
-                <Table.Th>Solde partenaire</Table.Th>
-                <Table.Th>Diff</Table.Th>
-                <Table.Th>Statut sync</Table.Th>
-                <Table.Th>Dernier achat</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {cards.map((card) => {
-                const driverLabel = [card.driver?.firstName, card.driver?.lastName]
-                  .filter(Boolean)
-                  .join(' ');
-
-                return (
-                  <Table.Tr key={card._id}>
-                    <Table.Td>
-                      <Text fw={700} ff="monospace">
-                        {card.driver?.phoneNumber || '-'}
+              return (
+                <Table.Tr key={card._id}>
+                  <Table.Td>
+                    <Text fw={600} size="md">
+                      {card.driver?.phoneNumber || '—'}
+                    </Text>
+                    {card.env === 'sandbox' ? (
+                      <Badge color="gray" size="xs">
+                        Sandbox
+                      </Badge>
+                    ) : null}
+                  </Table.Td>
+                  <Table.Td>
+                    {card.driver?._id ? (
+                      <Anchor component={Link} to={`/drivers/${card.driver._id}`} fw={500}>
+                        {driverLabel}
+                      </Anchor>
+                    ) : (
+                      <Text fw={500} size="md">
+                        {driverLabel}
                       </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      {card.driver?._id ? (
-                        <Link to={`/drivers/${card.driver._id}`}>{driverLabel || card.driver?.reference || '-'}</Link>
-                      ) : (
-                        driverLabel || card.driver?.reference || '-'
-                      )}
-                    </Table.Td>
-                    <Table.Td>{card.company?.companyInfos?.name || card.company?.reference || '-'}</Table.Td>
-                    <Table.Td>{card.env}</Table.Td>
-                    <Table.Td>
-                      <Badge color={card.isActive ? 'green' : 'gray'} variant="light">
-                        {card.isActive ? 'ACTIVE' : 'INACTIVE'}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{formatCurrency(card.balance)}</Table.Td>
-                    <Table.Td>{formatCurrency(card.partnerBalance)}</Table.Td>
-                    <Table.Td>{formatCurrency(card.partnerBalanceDiff)}</Table.Td>
-                    <Table.Td>
-                      <Badge color={card.partnerSyncStatus === 'success' ? 'green' : 'orange'} variant="light">
-                        {card.partnerSyncStatus || 'pending'}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      {card.lastPurchase?.date ? (
-                        <Stack gap={0}>
-                          <Text size="sm">{formatDate(card.lastPurchase.date)}</Text>
-                          <Text size="xs" c="dimmed">
-                            {formatCurrency(card.lastPurchase.amount)}
-                          </Text>
-                        </Stack>
-                      ) : (
-                        '-'
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        <Tooltip label="Voir le detail de la carte">
-                          <ActionIcon component={Link} to={`/cards-balances/${card._id}`} variant="subtle">
-                            <IconEye size={16} />
+                    )}
+                    <Text size="sm" c="dimmed">
+                      {card.company?.companyInfos?.name || card.company?.reference || '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td ta="right" fw={600}>
+                    {formatXof(card.balance)}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="sm">{formatXof(card.partnerBalance)}</Text>
+                    {card.partnerBalanceDiff ? (
+                      <Text size="xs" c="var(--fm-warning-text)">
+                        Écart {formatXof(card.partnerBalanceDiff)}
+                      </Text>
+                    ) : null}
+                  </Table.Td>
+                  <Table.Td>
+                    {card.lastPurchase?.date ? (
+                      <>
+                        <Text size="sm">{formatDateTime(card.lastPurchase.date)}</Text>
+                        <Text size="xs" c="dimmed">
+                          {formatXof(card.lastPurchase.amount)}
+                        </Text>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <Stack gap={4} align="flex-start">
+                      <StatusBadge tone={card.isActive ? 'success' : 'neutral'}>
+                        {card.isActive ? 'Active' : 'Désactivée'}
+                      </StatusBadge>
+                      <Text
+                        size="xs"
+                        c={sync.tone === 'error' ? 'var(--fm-error-text)' : sync.tone === 'warning' ? 'var(--fm-warning-text)' : 'dimmed'}
+                        title={card.partnerSyncError ?? undefined}
+                      >
+                        {sync.label}
+                      </Text>
+                    </Stack>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap" justify="flex-end">
+                      <Button size="xs" variant="default" onClick={() => setSelectedCard(card)}>
+                        Allouer
+                      </Button>
+                      <Menu position="bottom-end" width={200}>
+                        <Menu.Target>
+                          <ActionIcon variant="subtle" color="gray" aria-label="Autres actions">
+                            <IconDots size={16} />
                           </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Allouer du solde sur cette carte">
-                          <ActionIcon variant="subtle" onClick={() => setSelectedCard(card)}>
-                            <IconBolt size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label={card.isActive ? 'Desactiver la carte' : 'Activer la carte'}>
-                          <ActionIcon
-                            variant="subtle"
-                            loading={statusMutation.isPending}
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item component={Link} to={`/cards-balances/${card._id}`} leftSection={<IconEye size={15} />}>
+                            Voir la carte
+                          </Menu.Item>
+                          <Menu.Item
+                            color={card.isActive ? 'red' : 'green'}
+                            leftSection={<IconPower size={15} />}
+                            disabled={statusMutation.isPending}
                             onClick={() => statusMutation.mutate(card)}
                           >
-                            <IconPower size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-              {cards.length === 0 && !cardsQuery.isLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={10}>
-                    <Text c="dimmed">Aucune carte carburant trouvee.</Text>
+                            {card.isActive ? 'Désactiver la carte' : 'Réactiver la carte'}
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    </Group>
                   </Table.Td>
                 </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-
-        {pagination ? (
-          <Group justify="space-between" mt="md">
-            <Text size="sm" c="dimmed">
-              Page {pagination.page} / {pagination.totalPages || 1} ({pagination.total} cartes)
-            </Text>
-            <Pagination value={page} onChange={setPage} total={pagination.totalPages || 1} />
-          </Group>
-        ) : null}
-      </Card>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
       <AllocationModal
         opened={Boolean(selectedCard)}

@@ -10,6 +10,8 @@ import {
   TextInput,
 } from '@mantine/core';
 
+import { formatNumber } from '@/shared/lib/format';
+
 import type { PublishVersionPayload } from '../types';
 
 interface PublishVersionModalProps {
@@ -89,7 +91,7 @@ export function PublishVersionModal({
         />
         {apkFile ? (
           <Text size="xs" c="dimmed">
-            {apkFile.name} · {(apkFile.size / 1_000_000).toFixed(1)} Mo
+            {apkFile.name} · {formatNumber(apkFile.size / 1_000_000, 1)} Mo
           </Text>
         ) : null}
         <Group justify="flex-end" mt="sm">

@@ -254,7 +254,7 @@ export function CampaignFormModal({
     >
       <Text size="sm" c="dimmed" mb="sm" style={{ flexShrink: 0 }}>
         {isEdit
-          ? 'Lots, libellés, règlement, critères et cover — la mécanique reste figée.'
+          ? 'Lots, libellés, règlement, critères et couverture — la mécanique reste figée.'
           : 'Crée un défi pour les chauffeurs. Choisis comment on gagne, puis les lots ou le bonus.'}
       </Text>
 
@@ -403,7 +403,7 @@ export function CampaignFormModal({
                     />
                     {form.incentivePayoutMode === 'once_threshold' ? (
                       <TextInput
-                        label="Objectif à atteindre (litres ou FCFA)"
+                        label="Objectif à atteindre (litres ou F CFA)"
                         value={form.incentiveThreshold}
                         disabled={isEdit}
                         onChange={(e) =>
@@ -434,7 +434,7 @@ export function CampaignFormModal({
                         }
                       />
                       <TextInput
-                        label="Montant (FCFA)"
+                        label="Montant (F CFA)"
                         value={form.incentiveRewardAmount}
                         disabled={isEdit}
                         onChange={(e) =>
@@ -495,7 +495,7 @@ export function CampaignFormModal({
                       >
                         <Image
                           src={coverSrc}
-                          alt="Cover preview"
+                          alt="Aperçu de la couverture"
                           h={96}
                           fit="cover"
                         />
@@ -529,7 +529,7 @@ export function CampaignFormModal({
                     hint={
                       coverFile || form.coverImageUrl
                         ? 'Image personnalisée sélectionnée'
-                        : 'Cover générique active'
+                        : 'Image générique active'
                     }
                   />
                   <Anchor
@@ -662,7 +662,7 @@ export function CampaignFormModal({
         mt="md"
         pt="sm"
         style={{
-          borderTop: '1px solid var(--mantine-color-gray-2)',
+          borderTop: '1px solid var(--fm-border)',
           flexShrink: 0,
         }}
       >

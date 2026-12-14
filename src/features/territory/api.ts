@@ -1,3 +1,4 @@
+import { formatXof } from '@/shared/lib/format';
 import { requestJson } from '@/shared/api/http';
 
 export interface TerritoryStand {
@@ -205,9 +206,4 @@ export function flattenStands(territory: TerritoryVille[]): FlatStand[] {
   );
 }
 
-export const moneyXof = (n: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(n || 0);
+export const moneyXof = (n: number) => formatXof(n);

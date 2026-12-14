@@ -1,33 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Group,
-  Modal,
-  Pagination,
-  Select,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { ActionIcon, Button, Group, Menu, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import {
-  IconAlertCircle,
-  IconCheck,
-  IconEye,
-  IconRefresh,
-  IconSearch,
-  IconX,
-} from '@tabler/icons-react';
+import { IconCheck, IconDots, IconRefresh, IconSearch, IconUserCheck, IconUserOff, IconX } from '@tabler/icons-react';
 
 import {
   listPartners,
@@ -35,18 +11,12 @@ import {
   updatePartner,
 } from '@/features/partners/api/partners-api';
 import type { PartnerCompany, PartnerStatus } from '@/features/partners/types';
-
-const formatCurrency = (amount: number | undefined) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(amount ?? 0);
-
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium'}).format(new Date(value))
-    : '-';
+import { formatDate, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 const statusOptions = [
   {value: '', label: 'Tous les statuts'},
@@ -57,14 +27,20 @@ const statusOptions = [
 
 const verificationOptions = [
   {value: '', label: 'Tous'},
-  {value: 'true', label: 'Verifies'},
-  {value: 'false', label: 'Non verifies'},
+  {value: 'true', label: 'Vérifiés'},
+  {value: 'false', label: 'Non vérifiés'},
 ];
 
-const getStatusColor = (status: PartnerStatus) => {
-  if (status === 'active') return 'green';
-  if (status === 'inactive') return 'gray';
-  return 'red';
+const toneByStatus: Record<PartnerStatus, Tone> = {
+  active: 'success',
+  inactive: 'neutral',
+  suspended: 'error',
+};
+
+const labelByStatus: Record<PartnerStatus, string> = {
+  active: 'Actif',
+  inactive: 'Inactif',
+  suspended: 'Suspendu',
 };
 
 type ConfirmAction =
@@ -127,8 +103,8 @@ export function PartnersPage() {
       await refreshPartners();
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut du partenaire a ete mis a jour.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut du partenaire a été mis à jour.',
       });
     },
     onError: (error) => {
@@ -138,7 +114,7 @@ export function PartnersPage() {
         message:
           error instanceof Error
             ? error.message
-            : 'Le statut du partenaire n a pas pu etre modifie.',
+            : 'Le statut du partenaire n’a pas pu être modifié.',
       });
     },
   });
@@ -150,7 +126,7 @@ export function PartnersPage() {
       });
 
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour de la verification impossible.');
+        throw new Error(response.message || 'Mise à jour de la vérification impossible.');
       }
 
       return response;
@@ -159,8 +135,8 @@ export function PartnersPage() {
       await refreshPartners();
       notifications.show({
         color: 'green',
-        title: 'Verification mise a jour',
-        message: response.message || 'L etat de verification a ete modifie.',
+        title: 'Vérification mise à jour',
+        message: response.message || 'L’état de vérification a été modifié.',
       });
     },
     onError: (error) => {
@@ -170,7 +146,7 @@ export function PartnersPage() {
         message:
           error instanceof Error
             ? error.message
-            : 'La verification n a pas pu etre modifiee.',
+            : 'La vérification n’a pas pu être modifiée.',
       });
     },
   });
@@ -215,114 +191,77 @@ export function PartnersPage() {
     if (confirmAction.type === 'status') {
       const isSuspending = confirmAction.nextStatus === 'suspended';
       return {
-        title: isSuspending ? 'Confirmer la suspension' : 'Confirmer l activation',
+        title: isSuspending ? 'Confirmer la suspension' : 'Confirmer l’activation',
         description: isSuspending
           ? `Le partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera suspendu.`
-          : `Le partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera reactive.`,
+          : `Le partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera réactivé.`,
         confirmLabel: isSuspending ? 'Suspendre' : 'Activer',
-        confirmColor: isSuspending ? 'red' : 'green',
+        danger: isSuspending,
       };
     }
 
     return {
       title: confirmAction.nextIsVerified
-        ? 'Confirmer la verification'
-        : 'Retirer la verification',
+        ? 'Confirmer la vérification'
+        : 'Retirer la vérification',
       description: confirmAction.nextIsVerified
-        ? `Le partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera marque comme verifie.`
-        : `La verification du partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera retiree.`,
-      confirmLabel: confirmAction.nextIsVerified ? 'Verifier' : 'Retirer',
-      confirmColor: confirmAction.nextIsVerified ? 'green' : 'yellow',
+        ? `Le partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera marqué comme vérifié.`
+        : `La vérification du partenaire ${confirmAction.partner.companyInfos?.name ?? confirmAction.partner.reference} sera retirée.`,
+      confirmLabel: confirmAction.nextIsVerified ? 'Vérifier' : 'Retirer',
+      danger: false,
     };
   })();
 
+  const isLoading = partnersQuery.isLoading;
+
   return (
     <Stack gap="lg">
-      <div>
-        <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-          Portefeuille partenaire
-        </Text>
-        <Title order={2}>Partenaires</Title>
-        <Text c="dimmed" mt="sm">
-          Vue de gestion courante pour suivre, filtrer et ouvrir la fiche detail partenaire.
-        </Text>
-      </div>
+      <PageHeader title="Partenaires" context="Portefeuille partenaire" />
 
-      {partnersQuery.isLoading ? (
-        <SimpleGrid cols={{base: 1, sm: 2, xl: 4}}>
-          {Array.from({length: 4}).map((_, index) => (
-            <Card key={index} withBorder radius="md" padding="lg">
-              <Skeleton height={18} width="40%" mb="sm" />
-              <Skeleton height={28} width="55%" />
-            </Card>
-          ))}
-        </SimpleGrid>
-      ) : (
-        <SimpleGrid cols={{base: 1, sm: 2, xl: 4}}>
-          <Card withBorder radius="md" padding="lg">
-            <Text size="xs" c="dimmed" fw={700}>
-              Total partenaires
-            </Text>
-            <Text fw={800} size="xl" mt={4}>
-              {overview.totalPartners}
-            </Text>
-          </Card>
-          <Card withBorder radius="md" padding="lg">
-            <Text size="xs" c="dimmed" fw={700}>
-              Partenaires verifies
-            </Text>
-            <Text fw={800} size="xl" mt={4}>
-              {overview.verifiedPartners}
-            </Text>
-          </Card>
-          <Card withBorder radius="md" padding="lg">
-            <Text size="xs" c="dimmed" fw={700}>
-              Partenaires actifs
-            </Text>
-            <Text fw={800} size="xl" mt={4}>
-              {overview.activePartners}
-            </Text>
-          </Card>
-          <Card withBorder radius="md" padding="lg">
-            <Text size="xs" c="dimmed" fw={700}>
-              Exposition production
-            </Text>
-            <Text fw={800} size="xl" mt={4}>
-              {formatCurrency(overview.productionExposure)}
-            </Text>
-          </Card>
-        </SimpleGrid>
-      )}
+      <KpiGrid>
+        <KpiCard label="Total partenaires" value={formatNumber(partnersQuery.data?.total)} />
+        <KpiCard
+          label="Partenaires vérifiés"
+          value={isLoading ? '—' : formatNumber(overview.verifiedPartners)}
+          hint="Sur la page affichée"
+        />
+        <KpiCard
+          label="Partenaires actifs"
+          value={isLoading ? '—' : formatNumber(overview.activePartners)}
+          hint="Sur la page affichée"
+        />
+        <KpiCard
+          label="Exposition production"
+          value={isLoading ? '—' : formatXof(overview.productionExposure)}
+          hint="Sur la page affichée"
+        />
+      </KpiGrid>
 
-      {partnersQuery.isError ? (
-        <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light">
-          Impossible de charger les partenaires. Verifie la connexion au tiers-service et la session admin.
-        </Alert>
-      ) : null}
-
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Group justify="space-between" align="end">
-            <div>
-              <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-                Gestion courante
-              </Text>
-              <Title order={4}>Registre partenaires</Title>
-            </div>
-            <Button
-              variant="default"
-              leftSection={<IconRefresh size={16} />}
-              onClick={() => void refreshPartners()}
-            >
-              Actualiser
-            </Button>
-          </Group>
-
-          <Group grow align="end">
+      <TableCard
+        minWidth={900}
+        loading={isLoading}
+        empty={visiblePartners.length === 0}
+        emptyMessage="Aucun partenaire ne correspond aux filtres actuels."
+        error={
+          partnersQuery.isError
+            ? 'Impossible de charger les partenaires. Vérifie la connexion au tiers-service et la session admin.'
+            : null
+        }
+        pagination={{
+          page,
+          limit: 10,
+          total: partnersQuery.data?.total ?? 0,
+          totalPages: partnersQuery.data?.totalPages ?? 1,
+          noun: 'partenaires',
+          onChange: setPage,
+        }}
+        toolbar={
+          <>
             <TextInput
-              label="Recherche"
+              aria-label="Rechercher un partenaire"
               leftSection={<IconSearch size={16} />}
-              placeholder="Nom, email, telephone, reference"
+              placeholder="Nom, email, téléphone, référence"
+              w={300}
               value={searchTerm}
               onChange={(event) => {
                 setPage(1);
@@ -330,85 +269,108 @@ export function PartnersPage() {
               }}
             />
             <Select
-              label="Statut"
+              aria-label="Filtrer par statut"
               data={statusOptions}
               value={statusFilter}
+              w={180}
               onChange={(value) => {
                 setPage(1);
                 setStatusFilter(((value as PartnerStatus) || '') as '' | PartnerStatus);
               }}
             />
             <Select
-              label="Verification"
+              aria-label="Filtrer par vérification"
               data={verificationOptions}
               value={verificationFilter}
+              w={180}
               onChange={(value) => {
                 setPage(1);
                 setVerificationFilter(((value as 'true' | 'false') || '') as '' | 'true' | 'false');
               }}
             />
-          </Group>
+          </>
+        }
+        actions={
+          <Button
+            variant="default"
+            leftSection={<IconRefresh size={16} />}
+            onClick={() => void refreshPartners()}
+          >
+            Actualiser
+          </Button>
+        }
+      >
+        <Table horizontalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Partenaire</Table.Th>
+              <Table.Th>Contact</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th ta="right">Membres · modules</Table.Th>
+              <Table.Th ta="right">Solde prod</Table.Th>
+              <Table.Th>Création</Table.Th>
+              <Table.Th ta="right">Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {visiblePartners.map((company) => {
+              const activeModulesCount =
+                company.modules?.filter((module) => module.status === 'active').length ?? 0;
 
-          <Table.ScrollContainer minWidth={1080}>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Partenaire</Table.Th>
-                  <Table.Th>Reference</Table.Th>
-                  <Table.Th>Email</Table.Th>
-                  <Table.Th>Telephone</Table.Th>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Th>Verifie</Table.Th>
-                  <Table.Th>Membres</Table.Th>
-                  <Table.Th>Modules actifs</Table.Th>
-                  <Table.Th>Solde prod</Table.Th>
-                  <Table.Th>Creation</Table.Th>
-                  <Table.Th>Actions</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {visiblePartners.map((company) => {
-                  const activeModulesCount =
-                    company.modules?.filter((module) => module.status === 'active').length ?? 0;
-
-                  return (
-                    <Table.Tr key={company._id}>
-                      <Table.Td>
-                        <Stack gap={2}>
-                          <Text fw={700}>{company.companyInfos?.name ?? 'Partenaire sans nom'}</Text>
-                          <Text size="xs" c="dimmed">
-                            {company.companyInfos?.rccm || 'RCCM non renseigne'}
-                          </Text>
-                        </Stack>
-                      </Table.Td>
-                      <Table.Td>{company.reference}</Table.Td>
-                      <Table.Td>{company.companyInfos?.email ?? '-'}</Table.Td>
-                      <Table.Td>{company.companyInfos?.phoneNumber ?? '-'}</Table.Td>
-                      <Table.Td>
-                        <Badge color={getStatusColor(company.status)}>{company.status}</Badge>
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge color={company.isVerified ? 'green' : 'yellow'}>
-                          {company.isVerified ? 'Oui' : 'Non'}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>{company.companyMembers?.length ?? 0}</Table.Td>
-                      <Table.Td>{activeModulesCount}</Table.Td>
-                      <Table.Td>{formatCurrency(company.productionBalance)}</Table.Td>
-                      <Table.Td>{formatDate(company.createdAt)}</Table.Td>
-                      <Table.Td>
-                        <Group gap="xs" wrap="nowrap">
+              return (
+                <Table.Tr key={company._id}>
+                  <Table.Td>
+                    <Text fw={500} size="md">
+                      {company.companyInfos?.name ?? 'Partenaire sans nom'}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {company.reference} · {company.companyInfos?.rccm || 'RCCM non renseigné'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{company.companyInfos?.email ?? '—'}</Text>
+                    <Text size="sm" c="dimmed">
+                      {company.companyInfos?.phoneNumber ?? '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Stack gap={4} align="flex-start">
+                      <StatusBadge tone={toneByStatus[company.status]}>
+                        {labelByStatus[company.status]}
+                      </StatusBadge>
+                      <StatusBadge tone={company.isVerified ? 'success' : 'warning'}>
+                        {company.isVerified ? 'Vérifié' : 'Non vérifié'}
+                      </StatusBadge>
+                    </Stack>
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {formatNumber(company.companyMembers?.length ?? 0)} · {formatNumber(activeModulesCount)}
+                  </Table.Td>
+                  <Table.Td ta="right">{formatXof(company.productionBalance)}</Table.Td>
+                  <Table.Td>{formatDate(company.createdAt)}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap" justify="flex-end">
+                      <Button
+                        size="xs"
+                        variant="default"
+                        onClick={() => navigate(`/partners/${company._id}`)}
+                        aria-label={`Voir ${company.reference}`}
+                      >
+                        Fiche
+                      </Button>
+                      <Menu position="bottom-end" width={230}>
+                        <Menu.Target>
                           <ActionIcon
-                            variant="light"
-                            color="blue"
-                            onClick={() => navigate(`/partners/${company._id}`)}
-                            aria-label={`Voir ${company.reference}`}
+                            variant="subtle"
+                            color="gray"
+                            aria-label={`Autres actions ${company.reference}`}
                           >
-                            <IconEye size={16} />
+                            <IconDots size={16} />
                           </ActionIcon>
-                          <ActionIcon
-                            variant="light"
-                            color={company.isVerified ? 'yellow' : 'green'}
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item
+                            leftSection={company.isVerified ? <IconX size={15} /> : <IconCheck size={15} />}
                             onClick={() =>
                               setConfirmAction({
                                 type: 'verification',
@@ -416,76 +378,51 @@ export function PartnersPage() {
                                 nextIsVerified: !company.isVerified,
                               })
                             }
-                            aria-label={`Mettre a jour la verification ${company.reference}`}
                             disabled={loadingMutation}
                           >
-                            {company.isVerified ? <IconX size={16} /> : <IconCheck size={16} />}
-                          </ActionIcon>
-                          <Button
-                            size="xs"
-                            variant="default"
+                            {company.isVerified ? 'Retirer la vérification' : 'Vérifier'}
+                          </Menu.Item>
+                          <Menu.Item
+                            color={company.status === 'active' ? 'red' : 'green'}
+                            leftSection={
+                              company.status === 'active' ? (
+                                <IconUserOff size={15} />
+                              ) : (
+                                <IconUserCheck size={15} />
+                              )
+                            }
                             onClick={() =>
                               setConfirmAction({
                                 type: 'status',
                                 partner: company,
-                                nextStatus:
-                                  company.status === 'active' ? 'suspended' : 'active',
+                                nextStatus: company.status === 'active' ? 'suspended' : 'active',
                               })
                             }
                             disabled={loadingMutation}
                           >
                             {company.status === 'active' ? 'Suspendre' : 'Activer'}
-                          </Button>
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
-          {!partnersQuery.isLoading && visiblePartners.length === 0 ? (
-            <Alert color="gray" variant="light">
-              Aucun partenaire ne correspond aux filtres actuels.
-            </Alert>
-          ) : null}
-
-          <Group justify="space-between">
-            <Text size="sm" c="dimmed">
-              {partnersQuery.data?.total ?? 0} partenaires references
-            </Text>
-            <Pagination
-              total={Math.max(partnersQuery.data?.totalPages ?? 1, 1)}
-              value={page}
-              onChange={setPage}
-            />
-          </Group>
-        </Stack>
-      </Card>
-
-      <Modal
+      <ConfirmModal
         opened={Boolean(confirmAction)}
-        onClose={() => setConfirmAction(null)}
         title={confirmationCopy?.title ?? 'Confirmer'}
-        centered
-      >
-        <Stack gap="md">
-          <Text>{confirmationCopy?.description}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmAction(null)}>
-              Annuler
-            </Button>
-            <Button
-              color={confirmationCopy?.confirmColor ?? 'blue'}
-              onClick={() => void handleConfirm()}
-              loading={loadingMutation}
-            >
-              {confirmationCopy?.confirmLabel ?? 'Confirmer'}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        body={confirmationCopy?.description}
+        confirmLabel={confirmationCopy?.confirmLabel ?? 'Confirmer'}
+        danger={confirmationCopy?.danger}
+        loading={loadingMutation}
+        onConfirm={() => void handleConfirm()}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }

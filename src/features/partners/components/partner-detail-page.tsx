@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
-  Badge,
   Button,
-  Card,
+  Grid,
   Group,
-  Modal,
   Select,
   SimpleGrid,
   Skeleton,
@@ -16,10 +14,9 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
+import { IconAlertCircle } from '@tabler/icons-react';
 
 import {
   getPartnerAccounts,
@@ -42,6 +39,12 @@ import type {
   PartnerEmployee,
   PartnerVehicle,
 } from '@/features/partners/types';
+import { formatDate, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 const editableStatusOptions = [
   {value: 'active', label: 'Actif'},
@@ -49,30 +52,47 @@ const editableStatusOptions = [
   {value: 'suspended', label: 'Suspendu'},
 ];
 
-const formatCurrency = (amount: number | undefined | null) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(amount ?? 0);
+type StatusMeta = { tone: Tone; label: string };
 
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium'}).format(new Date(value))
-    : '-';
-
-const getStatusColor = (status: PartnerStatus) => {
-  if (status === 'active') return 'green';
-  if (status === 'inactive') return 'gray';
-  return 'red';
+const partnerStatus: Record<PartnerStatus, StatusMeta> = {
+  active: { tone: 'success', label: 'Actif' },
+  inactive: { tone: 'neutral', label: 'Inactif' },
+  suspended: { tone: 'error', label: 'Suspendu' },
 };
 
-const getVehicleStatusColor = (status?: string) => {
-  if (status === 'available') return 'green';
-  if (status === 'assigned') return 'blue';
-  if (status === 'maintenance') return 'yellow';
-  return 'red';
+const vehicleStatus: Record<NonNullable<PartnerVehicle['status']>, StatusMeta> = {
+  available: { tone: 'success', label: 'Disponible' },
+  assigned: { tone: 'info', label: 'Assigné' },
+  maintenance: { tone: 'warning', label: 'Maintenance' },
+  out_of_service: { tone: 'error', label: 'Hors service' },
 };
+
+const fuelCardStatus: Record<NonNullable<PartnerDriver['fuelCardStatus']>, StatusMeta> = {
+  active: { tone: 'success', label: 'Active' },
+  inactive: { tone: 'warning', label: 'Non activée' },
+};
+
+const syncStatus: Record<NonNullable<PartnerAccount['partnerSyncStatus']>, StatusMeta> = {
+  success: { tone: 'success', label: 'Synchronisé' },
+  failed: { tone: 'error', label: 'Échec' },
+  stale: { tone: 'warning', label: 'Obsolète' },
+  pending: { tone: 'warning', label: 'En attente' },
+};
+
+const fuelTypeLabel: Record<NonNullable<PartnerVehicle['fuelType']>, string> = {
+  diesel: 'Diesel',
+  gasoline: 'Essence',
+  electric: 'Électrique',
+  hybrid: 'Hybride',
+};
+
+const accountTypeLabel: Record<string, string> = { collect: 'Collecte', fuel: 'Carburant' };
+
+const renderStatus = (badge?: StatusMeta) =>
+  badge ? <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge> : '—';
+
+const renderActive = (active?: boolean) =>
+  renderStatus(active ? { tone: 'success', label: 'Actif' } : { tone: 'neutral', label: 'Inactif' });
 
 interface PartnerFormState {
   name: string;
@@ -112,10 +132,9 @@ const buildDriverName = (driver: PartnerDriver) =>
   [driver.firstName, driver.lastName].filter(Boolean).join(' ') || 'Conducteur sans nom';
 
 const buildVehicleName = (vehicle: PartnerVehicle) =>
-  [vehicle.make, vehicle.model].filter(Boolean).join(' ') || vehicle.reference || 'Vehicule';
+  [vehicle.make, vehicle.model].filter(Boolean).join(' ') || vehicle.reference || 'Véhicule';
 
 export function PartnerDetailPage() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {partnerId = ''} = useParams();
   const [formState, setFormState] = useState<PartnerFormState>(createFormState());
@@ -126,7 +145,7 @@ export function PartnerDetailPage() {
     queryFn: async () => {
       const response = await getPartnerById(partnerId);
       if (!response.success || !response.company) {
-        throw new Error('Chargement du detail partenaire impossible.');
+        throw new Error('Chargement du détail partenaire impossible.');
       }
 
       return response.company;
@@ -254,7 +273,7 @@ export function PartnerDetailPage() {
       });
 
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour partenaire impossible.');
+        throw new Error(response.message || 'Mise à jour partenaire impossible.');
       }
 
       return response;
@@ -263,18 +282,18 @@ export function PartnerDetailPage() {
       await refreshPartner();
       notifications.show({
         color: 'green',
-        title: 'Partenaire mis a jour',
-        message: response.message || 'Les informations du partenaire ont ete enregistrees.',
+        title: 'Partenaire mis à jour',
+        message: response.message || 'Les informations du partenaire ont été enregistrées.',
       });
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
+        title: 'Mise à jour impossible',
         message:
           error instanceof Error
             ? error.message
-            : 'Le partenaire n a pas pu etre modifie.',
+            : 'Le partenaire n’a pas pu être modifié.',
       });
     },
   });
@@ -292,8 +311,8 @@ export function PartnerDetailPage() {
       await refreshPartner();
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut du partenaire a ete mis a jour.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut du partenaire a été mis à jour.',
       });
     },
     onError: (error) => {
@@ -303,7 +322,7 @@ export function PartnerDetailPage() {
         message:
           error instanceof Error
             ? error.message
-            : 'Le statut du partenaire n a pas pu etre modifie.',
+            : 'Le statut du partenaire n’a pas pu être modifié.',
       });
     },
   });
@@ -315,7 +334,7 @@ export function PartnerDetailPage() {
       });
 
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour de la verification impossible.');
+        throw new Error(response.message || 'Mise à jour de la vérification impossible.');
       }
 
       return response;
@@ -324,8 +343,8 @@ export function PartnerDetailPage() {
       await refreshPartner();
       notifications.show({
         color: 'green',
-        title: 'Verification mise a jour',
-        message: response.message || 'L etat de verification a ete modifie.',
+        title: 'Vérification mise à jour',
+        message: response.message || 'L’état de vérification a été modifié.',
       });
     },
     onError: (error) => {
@@ -335,7 +354,7 @@ export function PartnerDetailPage() {
         message:
           error instanceof Error
             ? error.message
-            : 'La verification n a pas pu etre modifiee.',
+            : 'La vérification n’a pas pu être modifiée.',
       });
     },
   });
@@ -356,24 +375,24 @@ export function PartnerDetailPage() {
     if (confirmAction.type === 'status') {
       const isSuspending = confirmAction.nextStatus === 'suspended';
       return {
-        title: isSuspending ? 'Confirmer la suspension' : 'Confirmer l activation',
+        title: isSuspending ? 'Confirmer la suspension' : 'Confirmer l’activation',
         description: isSuspending
-          ? `Le partenaire ${companyName} sera suspendu et ses operations pourront etre limitees.`
-          : `Le partenaire ${companyName} sera reactiver pour les operations courantes.`,
+          ? `Le partenaire ${companyName} sera suspendu et ses opérations pourront être limitées.`
+          : `Le partenaire ${companyName} sera réactivé pour les opérations courantes.`,
         confirmLabel: isSuspending ? 'Suspendre' : 'Activer',
-        confirmColor: isSuspending ? 'red' : 'green',
+        danger: isSuspending,
       };
     }
 
     return {
       title: confirmAction.nextIsVerified
-        ? 'Confirmer la verification'
-        : 'Retirer la verification',
+        ? 'Confirmer la vérification'
+        : 'Retirer la vérification',
       description: confirmAction.nextIsVerified
-        ? `Le partenaire ${companyName} sera marque comme verifie.`
-        : `La verification du partenaire ${companyName} sera retiree.`,
-      confirmLabel: confirmAction.nextIsVerified ? 'Verifier' : 'Retirer',
-      confirmColor: confirmAction.nextIsVerified ? 'green' : 'yellow',
+        ? `Le partenaire ${companyName} sera marqué comme vérifié.`
+        : `La vérification du partenaire ${companyName} sera retirée.`,
+      confirmLabel: confirmAction.nextIsVerified ? 'Vérifier' : 'Retirer',
+      danger: false,
     };
   })();
 
@@ -399,15 +418,13 @@ export function PartnerDetailPage() {
     );
   }, [accounts]);
 
+  const back = { to: '/partners', label: 'Partenaires' };
+
   if (partnerQuery.isLoading) {
     return (
       <Stack gap="lg">
-        <Skeleton height={32} width={220} />
-        <SimpleGrid cols={{base: 1, md: 3}}>
-          <Skeleton height={120} />
-          <Skeleton height={120} />
-          <Skeleton height={120} />
-        </SimpleGrid>
+        <PageHeader title="Partenaire" back={back} />
+        <Skeleton height={120} />
         <Skeleton height={280} />
       </Stack>
     );
@@ -415,9 +432,12 @@ export function PartnerDetailPage() {
 
   if (partnerQuery.isError || !partnerQuery.data) {
     return (
-      <Alert color="red" icon={<IconAlertCircle size={16} />} variant="light">
-        Impossible de charger cette fiche partenaire.
-      </Alert>
+      <Stack gap="lg">
+        <PageHeader title="Partenaire" back={back} />
+        <Alert color="red" icon={<IconAlertCircle size={16} />} variant="light">
+          Impossible de charger cette fiche partenaire.
+        </Alert>
+      </Stack>
     );
   }
 
@@ -427,448 +447,390 @@ export function PartnerDetailPage() {
 
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="start">
-        <div>
-          <Group gap="xs" mb="xs">
+      <PageHeader
+        title={partner.companyInfos?.name ?? 'Partenaire sans nom'}
+        back={back}
+        status={renderStatus(partnerStatus[partner.status])}
+        actions={
+          <>
             <Button
-              variant="subtle"
-              leftSection={<IconArrowLeft size={16} />}
-              onClick={() => navigate('/partners')}
+              variant="default"
+              onClick={() =>
+                setConfirmAction({
+                  type: 'verification',
+                  nextIsVerified: !partner.isVerified,
+                })
+              }
+              disabled={loadingSensitiveAction}
             >
-              Retour aux partenaires
+              {partner.isVerified ? 'Retirer la vérification' : 'Vérifier'}
             </Button>
-          </Group>
-          <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-            Fiche partenaire
-          </Text>
-          <Title order={2}>{partner.companyInfos?.name ?? 'Partenaire sans nom'}</Title>
-          <Text c="dimmed" mt="sm">
-            Vue detaillee du partenaire avec ses comptes, conducteurs, vehicules et membres.
-          </Text>
-        </div>
-        <Group>
-          <Button
-            variant="default"
-            onClick={() =>
-              setConfirmAction({
-                type: 'verification',
-                nextIsVerified: !partner.isVerified,
-              })
-            }
-            disabled={loadingSensitiveAction}
-          >
-            {partner.isVerified ? 'Retirer la verification' : 'Verifier'}
-          </Button>
-          <Button
-            color={partner.status === 'active' ? 'red' : 'green'}
-            onClick={() =>
-              setConfirmAction({
-                type: 'status',
-                nextStatus: partner.status === 'active' ? 'suspended' : 'active',
-              })
-            }
-            disabled={loadingSensitiveAction}
-          >
-            {partner.status === 'active' ? 'Suspendre' : 'Activer'}
-          </Button>
-        </Group>
-      </Group>
+            <Button
+              variant="light"
+              color={partner.status === 'active' ? 'red' : 'green'}
+              onClick={() =>
+                setConfirmAction({
+                  type: 'status',
+                  nextStatus: partner.status === 'active' ? 'suspended' : 'active',
+                })
+              }
+              disabled={loadingSensitiveAction}
+            >
+              {partner.status === 'active' ? 'Suspendre' : 'Activer'}
+            </Button>
+          </>
+        }
+      />
 
-      <SimpleGrid cols={{base: 1, md: 4}}>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Statut
-          </Text>
-          <Badge mt={8} color={getStatusColor(partner.status)}>
-            {partner.status}
-          </Badge>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Verification
-          </Text>
-          <Badge mt={8} color={partner.isVerified ? 'green' : 'yellow'}>
-            {partner.isVerified ? 'Verifie' : 'Non verifie'}
-          </Badge>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Membres actifs
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {partnerStatsQuery.data?.members?.active ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Exposition carburant
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(accountSummary.total)}
-          </Text>
-        </Card>
-      </SimpleGrid>
-
-      <SimpleGrid cols={{base: 1, xl: 3}}>
-        <Card withBorder radius="md" padding="lg" style={{gridColumn: 'span 2'}}>
-          <Stack gap="md">
-            <Title order={4}>Informations partenaire</Title>
-            <SimpleGrid cols={{base: 1, sm: 2}}>
-              <TextInput
-                label="Nom du partenaire"
-                value={formState.name}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, name: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Email"
-                value={formState.email}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, email: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Telephone"
-                value={formState.phoneNumber}
-                onChange={(event) =>
-                  setFormState((current) => ({
-                    ...current,
-                    phoneNumber: event.currentTarget.value,
-                  }))
-                }
-              />
-              <TextInput
-                label="RCCM"
-                value={formState.rccm}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, rccm: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Ville"
-                value={formState.city}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, city: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Pays"
-                value={formState.country}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, country: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Rue"
-                value={formState.street}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, street: event.currentTarget.value}))
-                }
-              />
-              <TextInput
-                label="Code postal"
-                value={formState.zipCode}
-                onChange={(event) =>
-                  setFormState((current) => ({...current, zipCode: event.currentTarget.value}))
-                }
-              />
-            </SimpleGrid>
-            <Group grow align="end">
-              <Select
-                label="Statut"
-                data={editableStatusOptions}
-                value={formState.status}
-                onChange={(value) =>
-                  setFormState((current) => ({
-                    ...current,
-                    status: (value as PartnerStatus) || 'active',
-                  }))
-                }
-                allowDeselect={false}
-              />
-              <Switch
-                label="Compte verifie"
-                checked={formState.isVerified}
-                onChange={(event) =>
-                  setFormState((current) => ({
-                    ...current,
-                    isVerified: event.currentTarget.checked,
-                  }))
-                }
-              />
-            </Group>
-            <Group justify="flex-end">
-              <Button
-                variant="default"
-                onClick={() => setFormState(createFormState(partner))}
-              >
-                Reinitialiser
-              </Button>
-              <Button
-                onClick={() => updatePartnerMutation.mutate()}
-                loading={updatePartnerMutation.isPending}
-                disabled={!formState.name.trim()}
-              >
-                Enregistrer
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Stack gap="md">
-            <Title order={4}>Soldes carburant</Title>
-            <Text size="sm" c="dimmed">
-              Comptes et soldes visibles pour ce partenaire dans l environnement courant.
-            </Text>
-            <SimpleGrid cols={1}>
-              <Card withBorder radius="md" padding="md">
-                <Text size="xs" c="dimmed" fw={700}>
-                  Solde total
-                </Text>
-                <Text fw={700} mt={4}>
-                  {formatCurrency(accountSummary.total)}
-                </Text>
-              </Card>
-              <Card withBorder radius="md" padding="md">
-                <Text size="xs" c="dimmed" fw={700}>
-                  Solde collect
-                </Text>
-                <Text fw={700} mt={4}>
-                  {formatCurrency(accountSummary.collect)}
-                </Text>
-              </Card>
-              <Card withBorder radius="md" padding="md">
-                <Text size="xs" c="dimmed" fw={700}>
-                  Solde fuel
-                </Text>
-                <Text fw={700} mt={4}>
-                  {formatCurrency(accountSummary.fuel)}
-                </Text>
-              </Card>
-            </SimpleGrid>
-          </Stack>
-        </Card>
-      </SimpleGrid>
-
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Title order={4}>Comptes carburant</Title>
-          <Table.ScrollContainer minWidth={760}>
-            <Table withTableBorder striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Type</Table.Th>
-                  <Table.Th>Env</Table.Th>
-                  <Table.Th>Solde</Table.Th>
-                  <Table.Th>Solde partenaire</Table.Th>
-                  <Table.Th>Sync</Table.Th>
-                  <Table.Th>Actif</Table.Th>
-                  <Table.Th>Maj</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {accounts.map((account: PartnerAccount) => (
-                  <Table.Tr key={account._id}>
-                    <Table.Td>{account.type ?? '-'}</Table.Td>
-                    <Table.Td>{account.env ?? '-'}</Table.Td>
-                    <Table.Td>{formatCurrency(account.balance)}</Table.Td>
-                    <Table.Td>{formatCurrency(account.partnerBalance)}</Table.Td>
-                    <Table.Td>{account.partnerSyncStatus ?? '-'}</Table.Td>
-                    <Table.Td>{account.isActive ? 'Oui' : 'Non'}</Table.Td>
-                    <Table.Td>{formatDate(account.updatedAt)}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          {!partnerAccountsQuery.isLoading && accounts.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Aucun compte carburant trouve pour ce partenaire.
-            </Text>
-          ) : null}
-        </Stack>
-      </Card>
-
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Title order={4}>Conducteurs</Title>
-          <Table.ScrollContainer minWidth={760}>
-            <Table withTableBorder striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Nom</Table.Th>
-                  <Table.Th>Reference</Table.Th>
-                  <Table.Th>Email</Table.Th>
-                  <Table.Th>Telephone</Table.Th>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Th>Carte carburant</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {drivers.map((driver: PartnerDriver) => (
-                  <Table.Tr key={driver._id}>
-                    <Table.Td>{buildDriverName(driver)}</Table.Td>
-                    <Table.Td>{driver.reference ?? '-'}</Table.Td>
-                    <Table.Td>{driver.email ?? '-'}</Table.Td>
-                    <Table.Td>{driver.phoneNumber ?? '-'}</Table.Td>
-                    <Table.Td>{driver.status ?? '-'}</Table.Td>
-                    <Table.Td>{driver.fuelCardStatus ?? '-'}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          {!partnerDriversQuery.isLoading && drivers.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Aucun conducteur associe a ce partenaire.
-            </Text>
-          ) : null}
-        </Stack>
-      </Card>
-
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Title order={4}>Vehicules</Title>
-          <Table.ScrollContainer minWidth={820}>
-            <Table withTableBorder striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Vehicule</Table.Th>
-                  <Table.Th>Reference</Table.Th>
-                  <Table.Th>Immatriculation</Table.Th>
-                  <Table.Th>Carburant</Table.Th>
-                  <Table.Th>Kilometrage</Table.Th>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Th>Conducteur assigne</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {vehicles.map((vehicle: PartnerVehicle) => (
-                  <Table.Tr key={vehicle._id}>
-                    <Table.Td>{buildVehicleName(vehicle)}</Table.Td>
-                    <Table.Td>{vehicle.reference ?? '-'}</Table.Td>
-                    <Table.Td>{vehicle.licensePlate ?? '-'}</Table.Td>
-                    <Table.Td>{vehicle.fuelType ?? '-'}</Table.Td>
-                    <Table.Td>{vehicle.mileage ?? 0} km</Table.Td>
-                    <Table.Td>
-                      <Badge color={getVehicleStatusColor(vehicle.status)}>{vehicle.status ?? '-'}</Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      {vehicle.assignedDriver
-                        ? [vehicle.assignedDriver.firstName, vehicle.assignedDriver.lastName]
-                            .filter(Boolean)
-                            .join(' ')
-                        : '-'}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          {!partnerVehiclesQuery.isLoading && vehicles.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Aucun vehicule associe a ce partenaire.
-            </Text>
-          ) : null}
-        </Stack>
-      </Card>
-
-      <Card withBorder radius="md" padding="lg">
-        <Stack gap="md">
-          <Title order={4}>Admins / membres</Title>
-          <SimpleGrid cols={{base: 1, xl: 2}}>
-            <Card withBorder radius="md" padding="md">
-              <Stack gap="sm">
-                <Text fw={700}>Admins compagnie</Text>
-                <Table.ScrollContainer minWidth={460}>
-                  <Table withTableBorder striped highlightOnHover>
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>Nom</Table.Th>
-                        <Table.Th>Email</Table.Th>
-                        <Table.Th>Role</Table.Th>
-                        <Table.Th>Actif</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {admins.map((admin: PartnerAdminMember) => (
-                        <Table.Tr key={admin._id}>
-                          <Table.Td>{buildMemberName(admin)}</Table.Td>
-                          <Table.Td>{admin.personalInfos?.email ?? '-'}</Table.Td>
-                          <Table.Td>{admin.role?.label ?? admin.role?.value ?? '-'}</Table.Td>
-                          <Table.Td>{admin.active ? 'Oui' : 'Non'}</Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
-                </Table.ScrollContainer>
-                {!partnerAdminsQuery.isLoading && admins.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    Aucun admin compagnie trouve.
-                  </Text>
-                ) : null}
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="lg">
+            <SectionCard title="Informations partenaire">
+              <Stack gap="md">
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  <TextInput
+                    label="Nom du partenaire"
+                    value={formState.name}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, name: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Email"
+                    value={formState.email}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, email: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Téléphone"
+                    value={formState.phoneNumber}
+                    onChange={(event) =>
+                      setFormState((current) => ({
+                        ...current,
+                        phoneNumber: event.currentTarget.value,
+                      }))
+                    }
+                  />
+                  <TextInput
+                    label="RCCM"
+                    value={formState.rccm}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, rccm: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Ville"
+                    value={formState.city}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, city: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Pays"
+                    value={formState.country}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, country: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Rue"
+                    value={formState.street}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, street: event.currentTarget.value}))
+                    }
+                  />
+                  <TextInput
+                    label="Code postal"
+                    value={formState.zipCode}
+                    onChange={(event) =>
+                      setFormState((current) => ({...current, zipCode: event.currentTarget.value}))
+                    }
+                  />
+                </SimpleGrid>
+                <Group grow align="end">
+                  <Select
+                    label="Statut"
+                    data={editableStatusOptions}
+                    value={formState.status}
+                    onChange={(value) =>
+                      setFormState((current) => ({
+                        ...current,
+                        status: (value as PartnerStatus) || 'active',
+                      }))
+                    }
+                    allowDeselect={false}
+                  />
+                  <Switch
+                    label="Compte vérifié"
+                    checked={formState.isVerified}
+                    onChange={(event) =>
+                      setFormState((current) => ({
+                        ...current,
+                        isVerified: event.currentTarget.checked,
+                      }))
+                    }
+                  />
+                </Group>
+                <Group justify="flex-end">
+                  <Button variant="default" onClick={() => setFormState(createFormState(partner))}>
+                    Réinitialiser
+                  </Button>
+                  <Button
+                    onClick={() => updatePartnerMutation.mutate()}
+                    loading={updatePartnerMutation.isPending}
+                    disabled={!formState.name.trim()}
+                  >
+                    Enregistrer
+                  </Button>
+                </Group>
               </Stack>
-            </Card>
-            <Card withBorder radius="md" padding="md">
-              <Stack gap="sm">
-                <Text fw={700}>Membres entreprise</Text>
-                <Table.ScrollContainer minWidth={460}>
-                  <Table withTableBorder striped highlightOnHover>
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>Nom</Table.Th>
-                        <Table.Th>Email</Table.Th>
-                        <Table.Th>Telephone</Table.Th>
-                        <Table.Th>Actif</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {members.map((member: PartnerEmployee) => (
-                        <Table.Tr key={member._id}>
-                          <Table.Td>{buildMemberName(member)}</Table.Td>
-                          <Table.Td>{member.personalInfos?.email ?? '-'}</Table.Td>
-                          <Table.Td>{member.phoneNumber ?? '-'}</Table.Td>
-                          <Table.Td>{member.active ? 'Oui' : 'Non'}</Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
-                </Table.ScrollContainer>
-                {!partnerMembersQuery.isLoading && members.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    Aucun membre entreprise trouve.
-                  </Text>
-                ) : null}
-              </Stack>
-            </Card>
-          </SimpleGrid>
-        </Stack>
-      </Card>
+            </SectionCard>
 
-      <Modal
+            <TableCard
+              title="Comptes carburant"
+              minWidth={720}
+              loading={partnerAccountsQuery.isLoading}
+              empty={accounts.length === 0}
+              emptyMessage="Aucun compte carburant trouvé pour ce partenaire."
+              error={partnerAccountsQuery.isError ? 'Chargement des comptes impossible.' : null}
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Type</Table.Th>
+                    <Table.Th>Environnement</Table.Th>
+                    <Table.Th ta="right">Solde</Table.Th>
+                    <Table.Th ta="right">Solde partenaire</Table.Th>
+                    <Table.Th>Synchro</Table.Th>
+                    <Table.Th>État</Table.Th>
+                    <Table.Th>Mise à jour</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {accounts.map((account: PartnerAccount) => (
+                    <Table.Tr key={account._id}>
+                      <Table.Td>
+                        {account.type ? (accountTypeLabel[account.type] ?? account.type) : '—'}
+                      </Table.Td>
+                      <Table.Td tt="capitalize">{account.env ?? '—'}</Table.Td>
+                      <Table.Td ta="right">{formatXof(account.balance)}</Table.Td>
+                      <Table.Td ta="right">{formatXof(account.partnerBalance)}</Table.Td>
+                      <Table.Td>
+                        {renderStatus(
+                          account.partnerSyncStatus && syncStatus[account.partnerSyncStatus]
+                        )}
+                      </Table.Td>
+                      <Table.Td>{renderActive(account.isActive)}</Table.Td>
+                      <Table.Td>{formatDate(account.updatedAt)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+
+            <TableCard
+              title="Conducteurs"
+              minWidth={640}
+              loading={partnerDriversQuery.isLoading}
+              empty={drivers.length === 0}
+              emptyMessage="Aucun conducteur associé à ce partenaire."
+              error={partnerDriversQuery.isError ? 'Chargement des conducteurs impossible.' : null}
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Conducteur</Table.Th>
+                    <Table.Th>Contact</Table.Th>
+                    <Table.Th>Statut</Table.Th>
+                    <Table.Th>Carte carburant</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {drivers.map((driver: PartnerDriver) => (
+                    <Table.Tr key={driver._id}>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {buildDriverName(driver)}
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                          {driver.reference ?? '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{driver.email ?? '—'}</Text>
+                        <Text size="sm" c="dimmed">
+                          {driver.phoneNumber ?? '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>{renderStatus(driver.status && partnerStatus[driver.status])}</Table.Td>
+                      <Table.Td>
+                        {renderStatus(driver.fuelCardStatus && fuelCardStatus[driver.fuelCardStatus])}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+
+            <TableCard
+              title="Véhicules"
+              minWidth={760}
+              loading={partnerVehiclesQuery.isLoading}
+              empty={vehicles.length === 0}
+              emptyMessage="Aucun véhicule associé à ce partenaire."
+              error={partnerVehiclesQuery.isError ? 'Chargement des véhicules impossible.' : null}
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Véhicule</Table.Th>
+                    <Table.Th>Immatriculation</Table.Th>
+                    <Table.Th>Carburant</Table.Th>
+                    <Table.Th ta="right">Kilométrage</Table.Th>
+                    <Table.Th>Statut</Table.Th>
+                    <Table.Th>Conducteur assigné</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {vehicles.map((vehicle: PartnerVehicle) => (
+                    <Table.Tr key={vehicle._id}>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {buildVehicleName(vehicle)}
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                          {vehicle.reference ?? '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>{vehicle.licensePlate ?? '—'}</Table.Td>
+                      <Table.Td>{vehicle.fuelType ? fuelTypeLabel[vehicle.fuelType] : '—'}</Table.Td>
+                      <Table.Td ta="right">{formatNumber(vehicle.mileage ?? 0)} km</Table.Td>
+                      <Table.Td>{renderStatus(vehicle.status && vehicleStatus[vehicle.status])}</Table.Td>
+                      <Table.Td>
+                        {vehicle.assignedDriver
+                          ? [vehicle.assignedDriver.firstName, vehicle.assignedDriver.lastName]
+                              .filter(Boolean)
+                              .join(' ')
+                          : '—'}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+
+            <TableCard
+              title="Admins compagnie"
+              minWidth={560}
+              loading={partnerAdminsQuery.isLoading}
+              empty={admins.length === 0}
+              emptyMessage="Aucun admin compagnie trouvé."
+              error={partnerAdminsQuery.isError ? 'Chargement des admins impossible.' : null}
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Nom</Table.Th>
+                    <Table.Th>Email</Table.Th>
+                    <Table.Th>Rôle</Table.Th>
+                    <Table.Th>État</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {admins.map((admin: PartnerAdminMember) => (
+                    <Table.Tr key={admin._id}>
+                      <Table.Td>{buildMemberName(admin)}</Table.Td>
+                      <Table.Td>{admin.personalInfos?.email ?? '—'}</Table.Td>
+                      <Table.Td>{admin.role?.label ?? admin.role?.value ?? '—'}</Table.Td>
+                      <Table.Td>{renderActive(admin.active)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+
+            <TableCard
+              title="Membres entreprise"
+              minWidth={560}
+              loading={partnerMembersQuery.isLoading}
+              empty={members.length === 0}
+              emptyMessage="Aucun membre entreprise trouvé."
+              error={partnerMembersQuery.isError ? 'Chargement des membres impossible.' : null}
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Nom</Table.Th>
+                    <Table.Th>Email</Table.Th>
+                    <Table.Th>Téléphone</Table.Th>
+                    <Table.Th>État</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {members.map((member: PartnerEmployee) => (
+                    <Table.Tr key={member._id}>
+                      <Table.Td>{buildMemberName(member)}</Table.Td>
+                      <Table.Td>{member.personalInfos?.email ?? '—'}</Table.Td>
+                      <Table.Td>{member.phoneNumber ?? '—'}</Table.Td>
+                      <Table.Td>{renderActive(member.active)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+          </Stack>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="lg">
+            <SectionCard title="Résumé">
+              <InfoList
+                rows={[
+                  { label: 'Référence', value: partner.reference },
+                  { label: 'Statut', value: renderStatus(partnerStatus[partner.status]) },
+                  {
+                    label: 'Vérification',
+                    value: renderStatus(
+                      partner.isVerified
+                        ? { tone: 'success', label: 'Vérifié' }
+                        : { tone: 'warning', label: 'Non vérifié' }
+                    ),
+                  },
+                  {
+                    label: 'Membres actifs',
+                    value: formatNumber(partnerStatsQuery.data?.members?.active ?? 0),
+                  },
+                  { label: 'Création', value: formatDate(partner.createdAt) },
+                ]}
+              />
+            </SectionCard>
+            <SectionCard
+              title="Soldes carburant"
+              description="Comptes et soldes visibles pour ce partenaire dans l’environnement courant."
+            >
+              <InfoList
+                rows={[
+                  { label: 'Exposition totale', value: formatXof(accountSummary.total) },
+                  { label: 'Solde collecte', value: formatXof(accountSummary.collect) },
+                  { label: 'Solde carburant', value: formatXof(accountSummary.fuel) },
+                ]}
+              />
+            </SectionCard>
+          </Stack>
+        </Grid.Col>
+      </Grid>
+
+      <ConfirmModal
         opened={Boolean(confirmAction)}
-        onClose={() => setConfirmAction(null)}
         title={confirmCopy?.title ?? 'Confirmer'}
-        centered
-      >
-        <Stack gap="md">
-          <Text>{confirmCopy?.description}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmAction(null)}>
-              Annuler
-            </Button>
-            <Button
-              color={confirmCopy?.confirmColor ?? 'blue'}
-              onClick={handleConfirm}
-              loading={loadingSensitiveAction}
-            >
-              {confirmCopy?.confirmLabel ?? 'Confirmer'}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        body={confirmCopy?.description}
+        confirmLabel={confirmCopy?.confirmLabel ?? 'Confirmer'}
+        danger={confirmCopy?.danger}
+        loading={loadingSensitiveAction}
+        onConfirm={handleConfirm}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
-  Badge,
   Center,
   Group,
   Loader,
@@ -10,10 +9,13 @@ import {
   Table,
   Text,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPencil } from '@tabler/icons-react';
 
+import { formatNumber } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
 import {
   createStand,
   flattenStands,
@@ -128,8 +130,8 @@ export function StandsPage() {
                   <Table.Th>Nom</Table.Th>
                   <Table.Th>Zone</Table.Th>
                   <Table.Th>Statut</Table.Th>
-                  <Table.Th>Agents</Table.Th>
-                  <Table.Th>Espèces</Table.Th>
+                  <Table.Th ta="right">Agents</Table.Th>
+                  <Table.Th ta="right">Espèces</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -143,10 +145,8 @@ export function StandsPage() {
                       <Text size="sm">{s.path}</Text>
                     </Table.Td>
                     <Table.Td>
-                      <Badge
-                        color={s.status === 'active' ? 'green' : 'gray'}
-                        variant="light"
-                        style={{ cursor: 'pointer' }}
+                      <UnstyledButton
+                        title={s.status === 'active' ? 'Désactiver le stand' : 'Activer le stand'}
                         onClick={() =>
                           statusMut.mutate({
                             id: s.id,
@@ -154,11 +154,16 @@ export function StandsPage() {
                           })
                         }
                       >
-                        {s.status === 'active' ? 'Actif' : 'Inactif'}
-                      </Badge>
+                        <StatusBadge
+                          tone={s.status === 'active' ? 'success' : 'neutral'}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          {s.status === 'active' ? 'Actif' : 'Inactif'}
+                        </StatusBadge>
+                      </UnstyledButton>
                     </Table.Td>
-                    <Table.Td>{s.agents}</Table.Td>
-                    <Table.Td>{moneyXof(s.cashOnHand)}</Table.Td>
+                    <Table.Td ta="right">{formatNumber(s.agents)}</Table.Td>
+                    <Table.Td ta="right">{moneyXof(s.cashOnHand)}</Table.Td>
                     <Table.Td>
                       <Group justify="flex-end">
                         <Tooltip label="Modifier">

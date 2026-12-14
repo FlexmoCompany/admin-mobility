@@ -164,8 +164,9 @@ export function DriverFormModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={mode === 'create' ? 'Creer un conducteur' : 'Modifier le conducteur'}
+      title={mode === 'create' ? 'Créer un conducteur' : 'Modifier le conducteur'}
       centered
+      size="lg"
     >
       <Stack>
         <Select
@@ -179,7 +180,7 @@ export function DriverFormModal({
         />
         <Group grow>
           <TextInput
-            label="Prenom"
+            label="Prénom"
             value={firstName}
             onChange={(event) => setFirstName(event.currentTarget.value)}
             required
@@ -193,7 +194,7 @@ export function DriverFormModal({
         </Group>
         <Group grow>
           <TextInput
-            label="Telephone"
+            label="Téléphone"
             value={phoneNumber}
             onChange={(event) => setPhoneNumber(event.currentTarget.value)}
             placeholder="+2250700000000"
@@ -208,10 +209,10 @@ export function DriverFormModal({
         </Group>
         <Group grow>
           <TextInput
-            label="Reference"
+            label="Référence"
             value={reference}
             onChange={(event) => setReference(event.currentTarget.value)}
-            placeholder="Generee si vide"
+            placeholder="Générée si vide"
           />
           <Select
             label="Genre"
@@ -229,7 +230,7 @@ export function DriverFormModal({
             allowDeselect={false}
           />
           <Select
-            label="Type de vehicule"
+            label="Type de véhicule"
             data={vehicleTypeOptions}
             value={vehicleType}
             onChange={(value) =>
@@ -251,7 +252,7 @@ export function DriverFormModal({
             Annuler
           </Button>
           <Button onClick={handleSubmit} loading={isSubmitting} disabled={isDisabled}>
-            {mode === 'create' ? 'Creer' : 'Enregistrer'}
+            {mode === 'create' ? 'Créer' : 'Enregistrer'}
           </Button>
         </Group>
       </Stack>

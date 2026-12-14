@@ -59,7 +59,7 @@ export function ResetPasswordPage() {
       notifications.show({
         color: 'red',
         title: 'Lien invalide',
-        message: 'Le lien de reinitialisation est incomplet ou invalide.',
+        message: 'Le lien de réinitialisation est incomplet ou invalide.',
       });
       return;
     }
@@ -67,8 +67,8 @@ export function ResetPasswordPage() {
     if (newPassword !== confirmPassword) {
       notifications.show({
         color: 'red',
-        title: 'Verification impossible',
-        message: 'Les deux mots de passe doivent etre identiques.',
+        title: 'Vérification impossible',
+        message: 'Les deux mots de passe doivent être identiques.',
       });
       return;
     }
@@ -81,7 +81,7 @@ export function ResetPasswordPage() {
 
       notifications.show({
         color: 'green',
-        title: 'Mot de passe mis a jour',
+        title: 'Mot de passe mis à jour',
         message: 'Vous pouvez maintenant vous reconnecter avec votre nouveau mot de passe.',
       });
 
@@ -89,11 +89,11 @@ export function ResetPasswordPage() {
     } catch (error) {
       notifications.show({
         color: 'red',
-        title: 'Reinitialisation impossible',
+        title: 'Réinitialisation impossible',
         message:
           error instanceof Error
             ? error.message
-            : 'Le code OTP ou le lien de reinitialisation est invalide.',
+            : 'Le code OTP ou le lien de réinitialisation est invalide.',
       });
     } finally {
       setIsSubmitting(false);
@@ -103,15 +103,15 @@ export function ResetPasswordPage() {
   return (
     <Box className="auth-shell">
       <Container size="sm" py={{ base: 'xl', md: 72 }}>
-        <Paper withBorder shadow="sm" radius="md" p={{ base: 'lg', sm: 'xl' }}>
+        <Paper withBorder shadow="sm" p={{ base: 'lg', sm: 'xl' }}>
           <Stack gap="lg">
             <div>
-              <Text size="xs" fw={800} tt="uppercase" c="dimmed">
+              <Text size="xs" fw={600} c="var(--fm-brand-text)">
                 FlexMo Fuel Ops
               </Text>
-              <Title order={2}>Reinitialisation du mot de passe</Title>
+              <Title order={2}>Réinitialisation du mot de passe</Title>
               <Text c="dimmed" size="sm" mt="sm">
-                Saisissez le code OTP recu par email puis definissez votre nouveau mot de passe admin.
+                Saisissez le code OTP reçu par email puis définissez votre nouveau mot de passe admin.
               </Text>
             </div>
 
@@ -121,7 +121,7 @@ export function ResetPasswordPage() {
                 color="red"
                 variant="light"
               >
-                Le lien de reinitialisation est invalide ou incomplet.
+                Le lien de réinitialisation est invalide ou incomplet.
               </Alert>
             ) : null}
 

@@ -2,26 +2,28 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
-  Badge,
   Button,
-  Card,
   Group,
-  Pagination,
   Select,
   Stack,
   Table,
-  Text,
   TextInput,
-  Title,
+  Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconEdit,
   IconPlus,
   IconSearch,
-  IconTrash,
   IconUserCheck,
+  IconUserOff,
 } from '@tabler/icons-react';
+
+import { formatDate, formatNumber } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import type {
   AdminRecord,
@@ -40,10 +42,10 @@ import {
 import { AdminFormModal } from './admin-form-modal';
 
 const roleFilterOptions = [
-  { value: '', label: 'Tous les roles' },
+  { value: '', label: 'Tous les rôles' },
   { value: 'superadmin', label: 'Superadmin' },
   { value: 'admin', label: 'Admin' },
-  { value: 'developer', label: 'Developer' },
+  { value: 'developer', label: 'Développeur' },
 ];
 
 const statusFilterOptions = [
@@ -54,23 +56,28 @@ const statusFilterOptions = [
 ];
 
 const verifiedFilterOptions = [
-  { value: '', label: 'Tous' },
-  { value: 'true', label: 'Verifies' },
-  { value: 'false', label: 'Non verifies' },
+  { value: '', label: 'Vérification : tous' },
+  { value: 'true', label: 'Vérifiés' },
+  { value: 'false', label: 'Non vérifiés' },
 ];
 
-const badgeColorByStatus: Record<AdminStatus, string> = {
-  active: 'green',
-  inactive: 'gray',
-  suspended: 'red',
+const toneByStatus: Record<AdminStatus, Tone> = {
+  active: 'success',
+  inactive: 'neutral',
+  suspended: 'error',
 };
 
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {
-        dateStyle: 'medium',
-      }).format(new Date(value))
-    : '-';
+const labelByStatus: Record<AdminStatus, string> = {
+  active: 'Actif',
+  inactive: 'Inactif',
+  suspended: 'Suspendu',
+};
+
+const labelByRole: Record<AdminRole, string> = {
+  superadmin: 'Superadmin',
+  admin: 'Admin',
+  developer: 'Développeur',
+};
 
 export function AdminsPage() {
   const queryClient = useQueryClient();
@@ -111,7 +118,7 @@ export function AdminsPage() {
     mutationFn: async (payload: CreateAdminPayload) => {
       const response = await createAdmin(payload);
       if (!response.success) {
-        throw new Error(response.message || 'Creation admin impossible.');
+        throw new Error(response.message || 'Création admin impossible.');
       }
 
       return response;
@@ -123,15 +130,15 @@ export function AdminsPage() {
       await refreshAdmins();
       notifications.show({
         color: 'green',
-        title: 'Admin cree',
-        message: response.message || 'Le compte admin a ete cree.',
+        title: 'Admin créé',
+        message: response.message || 'Le compte admin a été créé.',
       });
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Creation impossible',
-        message: error instanceof Error ? error.message : 'Le compte admin n a pas pu etre cree.',
+        title: 'Création impossible',
+        message: error instanceof Error ? error.message : 'Le compte admin n’a pas pu être créé.',
       });
     },
   });
@@ -146,7 +153,7 @@ export function AdminsPage() {
     }) => {
       const response = await updateAdmin(adminId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour admin impossible.');
+        throw new Error(response.message || 'Mise à jour admin impossible.');
       }
 
       return response;
@@ -158,15 +165,15 @@ export function AdminsPage() {
       await refreshAdmins();
       notifications.show({
         color: 'green',
-        title: 'Admin mis a jour',
-        message: response.message || 'Les informations admin ont ete modifiees.',
+        title: 'Admin mis à jour',
+        message: response.message || 'Les informations admin ont été modifiées.',
       });
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
-        message: error instanceof Error ? error.message : 'La mise a jour admin a echoue.',
+        title: 'Mise à jour impossible',
+        message: error instanceof Error ? error.message : 'La mise à jour admin a échoué.',
       });
     },
   });
@@ -191,8 +198,8 @@ export function AdminsPage() {
       await refreshAdmins();
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut admin a bien change.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut admin a bien changé.',
       });
     },
     onError: (error) => {
@@ -200,7 +207,7 @@ export function AdminsPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'Le statut admin n a pas pu etre modifie.',
+          error instanceof Error ? error.message : 'Le statut admin n’a pas pu être modifié.',
       });
     },
   });
@@ -233,133 +240,126 @@ export function AdminsPage() {
     toggleStatusMutation.mutate({ adminId: admin._id, nextStatus });
   };
 
+  const rows = adminsQuery.data?.admins ?? [];
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-            Superadmin console
-          </Text>
-          <Title order={2}>Gestion des admins</Title>
-          <Text c="dimmed" mt="sm">
-            Liste, creation, mise a jour et suspension logique des comptes administrateurs.
-          </Text>
-        </div>
-        <Button leftSection={<IconPlus size={16} />} onClick={openCreateModal}>
-          Creer un admin
-        </Button>
-      </Group>
+      <PageHeader
+        title="Gestion des admins"
+        superadmin
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={openCreateModal}>
+            Créer un admin
+          </Button>
+        }
+      />
 
-      <Group grow>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Total admins
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {overview.total}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Actifs
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {overview.active}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Suspendus
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {overview.suspended}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Superadmins
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {overview.superadmins}
-          </Text>
-        </Card>
-      </Group>
+      <KpiGrid>
+        <KpiCard label="Total admins" value={formatNumber(overview.total)} />
+        <KpiCard label="Actifs" value={formatNumber(overview.active)} hint="Sur la page affichée" tone="success" />
+        <KpiCard
+          label="Suspendus"
+          value={formatNumber(overview.suspended)}
+          hint="Sur la page affichée"
+          tone={overview.suspended ? 'error' : 'neutral'}
+        />
+        <KpiCard label="Superadmins" value={formatNumber(overview.superadmins)} hint="Sur la page affichée" />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding="lg">
-        <Stack>
-          <Group grow align="end">
+      <TableCard
+        minWidth={960}
+        loading={adminsQuery.isLoading}
+        empty={!adminsQuery.isError && rows.length === 0}
+        emptyMessage="Aucun admin ne correspond aux filtres courants."
+        error={adminsQuery.isError ? 'Impossible de charger la liste des admins.' : null}
+        pagination={{
+          page,
+          limit: 10,
+          total: adminsQuery.data?.count ?? 0,
+          totalPages: adminsQuery.data?.totalPages ?? 1,
+          noun: 'comptes admin',
+          onChange: setPage,
+        }}
+        toolbar={
+          <>
             <TextInput
-              label="Recherche"
+              aria-label="Recherche"
               leftSection={<IconSearch size={16} />}
-              placeholder="Nom, email, role, telephone"
+              placeholder="Nom, email, rôle, téléphone"
               value={searchTerm}
+              w={280}
               onChange={(event) => {
                 setPage(1);
                 setSearchTerm(event.currentTarget.value);
               }}
             />
             <Select
-              label="Role"
+              aria-label="Rôle"
               data={roleFilterOptions}
               value={role}
+              w={170}
               onChange={(value) => {
                 setPage(1);
                 setRole(((value as AdminRole) || '') as '' | AdminRole);
               }}
             />
             <Select
-              label="Statut"
+              aria-label="Statut"
               data={statusFilterOptions}
               value={status}
+              w={170}
               onChange={(value) => {
                 setPage(1);
                 setStatus(((value as AdminStatus) || '') as '' | AdminStatus);
               }}
             />
             <Select
-              label="Verification"
+              aria-label="Vérification"
               data={verifiedFilterOptions}
               value={verified}
+              w={190}
               onChange={(value) => {
                 setPage(1);
                 setVerified(((value as 'true' | 'false') || '') as '' | 'true' | 'false');
               }}
             />
-          </Group>
-
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Nom</Table.Th>
-                <Table.Th>Email</Table.Th>
-                <Table.Th>Telephone</Table.Th>
-                <Table.Th>Role</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th>Verifie</Table.Th>
-                <Table.Th>Cree le</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {(adminsQuery.data?.admins ?? []).map((admin) => (
-                <Table.Tr key={admin._id}>
-                  <Table.Td>{admin.fullname}</Table.Td>
-                  <Table.Td>{admin.email}</Table.Td>
-                  <Table.Td>{admin.phoneNumber}</Table.Td>
-                  <Table.Td>{admin.role}</Table.Td>
-                  <Table.Td>
-                    <Badge color={badgeColorByStatus[admin.status]}>
-                      {admin.status}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge color={admin.verified ? 'green' : 'yellow'}>
-                      {admin.verified ? 'Oui' : 'Non'}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>{formatDate(admin.createdAt)}</Table.Td>
-                  <Table.Td>
-                    <Group gap="xs">
+          </>
+        }
+      >
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Nom</Table.Th>
+              <Table.Th>Email</Table.Th>
+              <Table.Th>Téléphone</Table.Th>
+              <Table.Th>Rôle</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th>Vérifié</Table.Th>
+              <Table.Th>Créé le</Table.Th>
+              <Table.Th ta="right">Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((admin) => (
+              <Table.Tr key={admin._id}>
+                <Table.Td fw={600}>{admin.fullname}</Table.Td>
+                <Table.Td>{admin.email}</Table.Td>
+                <Table.Td className="tabular">{admin.phoneNumber}</Table.Td>
+                <Table.Td>{labelByRole[admin.role] ?? admin.role}</Table.Td>
+                <Table.Td>
+                  <StatusBadge tone={toneByStatus[admin.status] ?? 'neutral'}>
+                    {labelByStatus[admin.status] ?? admin.status}
+                  </StatusBadge>
+                </Table.Td>
+                <Table.Td>
+                  <StatusBadge tone={admin.verified ? 'success' : 'warning'}>
+                    {admin.verified ? 'Oui' : 'Non'}
+                  </StatusBadge>
+                </Table.Td>
+                <Table.Td>{formatDate(admin.createdAt)}</Table.Td>
+                <Table.Td>
+                  <Group gap="xs" justify="flex-end" wrap="nowrap">
+                    <Tooltip label="Modifier">
                       <ActionIcon
                         variant="light"
                         color="blue"
@@ -368,51 +368,32 @@ export function AdminsPage() {
                       >
                         <IconEdit size={16} />
                       </ActionIcon>
+                    </Tooltip>
+                    <Tooltip label={admin.status === 'suspended' ? 'Réactiver' : 'Suspendre'}>
                       <ActionIcon
                         variant="light"
                         color={admin.status === 'suspended' ? 'green' : 'red'}
                         onClick={() => handleToggleStatus(admin)}
                         aria-label={
                           admin.status === 'suspended'
-                            ? `Reactiver ${admin.fullname}`
+                            ? `Réactiver ${admin.fullname}`
                             : `Suspendre ${admin.fullname}`
                         }
                       >
                         {admin.status === 'suspended' ? (
                           <IconUserCheck size={16} />
                         ) : (
-                          <IconTrash size={16} />
+                          <IconUserOff size={16} />
                         )}
                       </ActionIcon>
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-
-          {adminsQuery.isLoading ? (
-            <Text c="dimmed">Chargement des admins...</Text>
-          ) : null}
-          {adminsQuery.isError ? (
-            <Text c="red">Impossible de charger la liste des admins.</Text>
-          ) : null}
-          {!adminsQuery.isLoading && !adminsQuery.isError && !(adminsQuery.data?.admins.length) ? (
-            <Text c="dimmed">Aucun admin ne correspond aux filtres courants.</Text>
-          ) : null}
-
-          <Group justify="space-between">
-            <Text size="sm" c="dimmed">
-              {(adminsQuery.data?.count ?? 0)} comptes admin suivis
-            </Text>
-            <Pagination
-              total={Math.max(adminsQuery.data?.totalPages ?? 1, 1)}
-              value={page}
-              onChange={setPage}
-            />
-          </Group>
-        </Stack>
-      </Card>
+                    </Tooltip>
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
 
       <AdminFormModal
         opened={isModalOpen}

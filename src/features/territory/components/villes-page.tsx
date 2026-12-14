@@ -4,6 +4,7 @@ import { ActionIcon, Group, Loader, Center, Table, Text, Tooltip } from '@mantin
 import { notifications } from '@mantine/notifications';
 import { IconPencil } from '@tabler/icons-react';
 
+import { formatNumber } from '@/shared/lib/format';
 import { createVille, flattenVilles, getTerritory, renameVille } from '../api';
 import { CrudShell, EmptyTable, NameModal } from './crud-shell';
 
@@ -67,7 +68,7 @@ export function VillesPage() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Nom</Table.Th>
-                  <Table.Th>Communes</Table.Th>
+                  <Table.Th ta="right">Communes</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -77,7 +78,7 @@ export function VillesPage() {
                     <Table.Td>
                       <Text fw={600}>{v.name}</Text>
                     </Table.Td>
-                    <Table.Td>{v.communesCount}</Table.Td>
+                    <Table.Td ta="right">{formatNumber(v.communesCount)}</Table.Td>
                     <Table.Td>
                       <Group justify="flex-end">
                         <Tooltip label="Renommer">

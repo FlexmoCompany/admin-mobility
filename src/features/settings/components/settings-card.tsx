@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Group, Stack, Text, ThemeIcon, UnstyledButton } from '@mantine/core';
+import { Card, Group, Stack, Text, Title } from '@mantine/core';
 import { IconArrowRight } from '@tabler/icons-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -8,42 +9,39 @@ interface SettingsCardProps {
   title: string;
   description: string;
   icon: LucideIcon;
-  color?: string;
+  badge?: ReactNode;
+  /** Ligne de bas de carte : compteurs, version. */
+  meta?: ReactNode;
 }
 
-/** Carte de hub Paramètres / Territoire. */
-export function SettingsCard({ to, title, description, icon: Icon, color = 'blue' }: SettingsCardProps) {
+/** Carte d'entrée des hubs Paramètres et Territoire. */
+export function SettingsCard({ to, title, description, icon: Icon, badge, meta }: SettingsCardProps) {
   return (
-    <UnstyledButton component={Link} to={to} style={{ display: 'block', height: '100%' }}>
-      <Card
-        withBorder
-        radius="md"
-        padding="lg"
-        h="100%"
-        style={{
-          transition: 'border-color 120ms ease, box-shadow 120ms ease',
-        }}
-        className="settings-hub-card"
-      >
+    <Card component={Link} to={to} className="fm-link-card" h="100%">
+      <Stack gap="md" h="100%" justify="space-between">
         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
-          <Group align="flex-start" wrap="nowrap" gap="md" style={{ minWidth: 0 }}>
-            <ThemeIcon size={44} radius="md" variant="light" color={color}>
-              <Icon size={22} />
-            </ThemeIcon>
-            <Stack gap={4} style={{ minWidth: 0 }}>
-              <Text fw={800} size="md" lh={1.2}>
-                {title}
+          <Stack gap={4} style={{ minWidth: 0 }}>
+            <Group gap="xs" wrap="nowrap">
+              <Text c="var(--fm-brand-text)" lh={0}>
+                <Icon size={20} />
               </Text>
-              <Text size="sm" c="dimmed" lh={1.35}>
-                {description}
-              </Text>
-            </Stack>
-          </Group>
-          <ThemeIcon size={28} radius="xl" variant="subtle" color="gray" style={{ flexShrink: 0 }}>
-            <IconArrowRight size={16} />
-          </ThemeIcon>
+              <Title order={3}>{title}</Title>
+            </Group>
+            <Text c="dimmed">{description}</Text>
+          </Stack>
+          {badge}
         </Group>
-      </Card>
-    </UnstyledButton>
+        <Group
+          justify="space-between"
+          pt="sm"
+          style={{ borderTop: '1px solid var(--fm-border)' }}
+        >
+          <Text size="sm" c="dimmed" className="tabular">
+            {meta ?? 'Ouvrir'}
+          </Text>
+          <IconArrowRight size={16} color="var(--fm-icon)" />
+        </Group>
+      </Stack>
+    </Card>
   );
 }

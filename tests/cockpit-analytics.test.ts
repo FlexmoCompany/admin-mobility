@@ -86,8 +86,8 @@ describe('getCockpitAnalytics', () => {
       'Abouties',
       'En file',
       'En cours',
-      'En echec',
+      'En échec',
     ]);
-    expect(analytics.allocations.find((slice) => slice.name === 'En echec')?.value).toBe(4);
+    expect(analytics.allocations.find((slice) => slice.name === 'En échec')?.value).toBe(4);
   });
 });

@@ -3,15 +3,16 @@ import {
   Button,
   Group,
   Modal,
-  Paper,
+  Card,
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 
-import { TerritoryBreadcrumbs } from './territory-breadcrumbs';
+import { PageHeader } from '@/shared/ui/page-header';
+
+import { TerritoryTabs } from './territory-tabs';
 
 interface CrudShellProps {
   breadcrumb: string;
@@ -34,22 +35,26 @@ export function CrudShell({
 }: CrudShellProps) {
   return (
     <Stack gap="md">
-      <TerritoryBreadcrumbs current={breadcrumb} />
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <div>
-          <Title order={2}>{title}</Title>
-          <Text c="dimmed" size="sm" maw={520}>
+      <PageHeader
+        title={title}
+        context="Référentiel Territoire"
+        back={{ to: '/settings/territory', label: 'Territoire' }}
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={onAdd}>
+            {addLabel}
+          </Button>
+        }
+      />
+      <Card padding={0}>
+        <TerritoryTabs current={breadcrumb} />
+        <div className="fm-card-head">
+          <Text c="dimmed" mb={filters ? 'sm' : 0}>
             {description}
           </Text>
+          {filters}
         </div>
-        <Button leftSection={<IconPlus size={16} />} onClick={onAdd}>
-          {addLabel}
-        </Button>
-      </Group>
-      {filters ? <Paper withBorder radius="md" p="md">{filters}</Paper> : null}
-      <Paper withBorder radius="md" p={0} style={{ overflow: 'hidden' }}>
         {children}
-      </Paper>
+      </Card>
     </Stack>
   );
 }

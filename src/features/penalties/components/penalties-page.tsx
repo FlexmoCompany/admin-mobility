@@ -1,15 +1,14 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  Group,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Button, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Link } from 'react-router-dom';
+
+import { formatNumber, formatXof } from '@/shared/lib/format';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import {
   disableInactivityPenalty,
@@ -18,15 +17,22 @@ import {
   restoreDriverPenalty,
 } from '../api';
 
-const money = (cents: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format((cents || 0) / 100);
+const money = (cents: number) => formatXof((cents || 0) / 100);
+
+type Pending =
+  | { type: 'disable' }
+  | { type: 'restoreAll'; total: number }
+  | { type: 'restoreOne'; driverId: string; amount: number };
 
 export function PenaltiesPage() {
   const queryClient = useQueryClient();
+  // Le contenu reste en place pendant l'animation de fermeture du modal.
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [confirmOpened, setConfirmOpened] = useState(false);
+  const askConfirm = (next: Pending) => {
+    setPending(next);
+    setConfirmOpened(true);
+  };
   const query = useQuery({
     queryKey: ['penalties'],
     queryFn: listPenalties,
@@ -99,76 +105,95 @@ export function PenaltiesPage() {
   const rule = query.data?.penaltyRule;
   const restorableTotal = items.reduce((s, i) => s + i.restorableCents, 0);
 
+  const sum = (pick: (row: (typeof items)[number]) => number) =>
+    query.data ? money(items.reduce((s, i) => s + pick(i), 0)) : '—';
+
+  const confirm = () => {
+    if (pending?.type === 'disable') disableMut.mutate();
+    if (pending?.type === 'restoreAll') restoreAllMut.mutate();
+    if (pending?.type === 'restoreOne') restoreOneMut.mutate(pending.driverId);
+    setConfirmOpened(false);
+  };
+
+  const confirmContent = {
+    disable: {
+      title: 'Désactiver la règle',
+      body: 'Désactiver définitivement la pénalité d’inactivité (0 F/jour) ?',
+      label: 'Désactiver la règle',
+    },
+    restoreAll: {
+      title: 'Restituer tous',
+      body: `Restituer ${money(pending?.type === 'restoreAll' ? pending.total : 0)} à tous les chauffeurs concernés ? Opération unique par chauffeur.`,
+      label: 'Restituer tous',
+    },
+    restoreOne: {
+      title: 'Restituer',
+      body: `Restituer ${money(pending?.type === 'restoreOne' ? pending.amount : 0)} à ce chauffeur ?`,
+      label: 'Restituer',
+    },
+  }[pending?.type ?? 'disable'];
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>Pénalités inactivité</Title>
-          <Text c="dimmed" size="sm">
-            Restitution idempotente vers la jauge bonus · écriture grand livre
-          </Text>
-        </div>
-        <Group>
-          <Button
-            variant="light"
-            color="orange"
-            loading={disableMut.isPending}
-            disabled={rule != null && !rule.active}
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Désactiver définitivement la pénalité d’inactivité (0 F/jour) ?'
-                )
-              ) {
-                disableMut.mutate();
-              }
-            }}
-          >
-            Désactiver la règle
-          </Button>
-          <Button
-            color="teal"
-            loading={restoreAllMut.isPending}
-            disabled={restorableTotal <= 0}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Restituer ${money(restorableTotal)} à tous les chauffeurs concernés ? Opération unique par chauffeur.`
-                )
-              ) {
-                restoreAllMut.mutate();
-              }
-            }}
-          >
-            Restituer tous
-          </Button>
-        </Group>
-      </Group>
+      <PageHeader
+        title="Pénalités inactivité"
+        superadmin
+        actions={
+          <>
+            <Button
+              variant="light"
+              color="red"
+              loading={disableMut.isPending}
+              disabled={rule != null && !rule.active}
+              onClick={() => askConfirm({ type: 'disable' })}
+            >
+              Désactiver la règle
+            </Button>
+            <Button
+              loading={restoreAllMut.isPending}
+              disabled={restorableTotal <= 0}
+              onClick={() => askConfirm({ type: 'restoreAll', total: restorableTotal })}
+            >
+              Restituer tous
+            </Button>
+          </>
+        }
+      />
 
-      <Group gap="md">
-        <Badge size="lg" color={rule?.active ? 'red' : 'green'} variant="light">
-          Règle : {rule?.active ? 'active' : 'off'}
-          {rule?.body?.perDayCents != null
-            ? ` · ${money(rule.body.perDayCents)}/j`
-            : ''}
-        </Badge>
-        <Text size="sm" c="dimmed">
-          Restituable total : {money(restorableTotal)}
-        </Text>
-      </Group>
+      <Text c="dimmed" size="sm">
+        Restitution idempotente vers la jauge bonus · écriture grand livre
+      </Text>
 
-      {query.isLoading ? (
-        <Text c="dimmed">Chargement…</Text>
-      ) : items.length === 0 ? (
-        <Text c="dimmed">Aucune pénalité prélevée.</Text>
-      ) : (
-        <Table striped withTableBorder highlightOnHover>
+      <KpiGrid>
+        <KpiCard
+          label="Règle"
+          value={query.data ? (rule?.active ? 'Active' : 'Désactivée') : '—'}
+          tone={query.data ? (rule?.active ? 'error' : 'success') : 'neutral'}
+          hint={rule?.body?.perDayCents != null ? `${money(rule.body.perDayCents)}/j` : undefined}
+        />
+        <KpiCard label="Total prélevé" value={sum((i) => i.deductedCents)} />
+        <KpiCard label="Déjà restitué" value={sum((i) => i.restoredCents)} />
+        <KpiCard
+          label="Restituable total"
+          value={query.data ? money(restorableTotal) : '—'}
+          tone={restorableTotal > 0 ? 'warning' : 'neutral'}
+        />
+      </KpiGrid>
+
+      <TableCard
+        title={query.data ? `Chauffeurs prélevés (${formatNumber(items.length)})` : 'Chauffeurs prélevés'}
+        loading={query.isLoading}
+        error={query.isError ? query.error.message : null}
+        empty={!query.isError && items.length === 0}
+        emptyMessage="Aucune pénalité prélevée."
+      >
+        <Table>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Chauffeur</Table.Th>
-              <Table.Th>Prélevé</Table.Th>
-              <Table.Th>Déjà restitué</Table.Th>
-              <Table.Th>Restituable</Table.Th>
+              <Table.Th ta="right">Prélevé</Table.Th>
+              <Table.Th ta="right">Déjà restitué</Table.Th>
+              <Table.Th ta="right">Restituable</Table.Th>
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -176,37 +201,24 @@ export function PenaltiesPage() {
             {items.map((row) => (
               <Table.Tr key={row.driverId}>
                 <Table.Td>
-                  <Text
-                    component={Link}
-                    to={`/drivers/${row.driverId}`}
-                    c="blue"
-                    fw={600}
-                    size="sm"
-                  >
+                  <Text component={Link} to={`/drivers/${row.driverId}`} c="var(--fm-brand-text)" fw={600} size="sm">
                     {row.driverId}
                   </Text>
                 </Table.Td>
-                <Table.Td>{money(row.deductedCents)}</Table.Td>
-                <Table.Td>{money(row.restoredCents)}</Table.Td>
-                <Table.Td>{money(row.restorableCents)}</Table.Td>
-                <Table.Td>
+                <Table.Td ta="right">{money(row.deductedCents)}</Table.Td>
+                <Table.Td ta="right">{money(row.restoredCents)}</Table.Td>
+                <Table.Td ta="right" fw={600}>
+                  {money(row.restorableCents)}
+                </Table.Td>
+                <Table.Td ta="right">
                   <Button
                     size="xs"
                     variant="light"
                     disabled={row.restorableCents <= 0 || restoreOneMut.isPending}
-                    loading={
-                      restoreOneMut.isPending &&
-                      restoreOneMut.variables === row.driverId
+                    loading={restoreOneMut.isPending && restoreOneMut.variables === row.driverId}
+                    onClick={() =>
+                      askConfirm({ type: 'restoreOne', driverId: row.driverId, amount: row.restorableCents })
                     }
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Restituer ${money(row.restorableCents)} à ce chauffeur ?`
-                        )
-                      ) {
-                        restoreOneMut.mutate(row.driverId);
-                      }
-                    }}
                   >
                     Restituer
                   </Button>
@@ -215,7 +227,17 @@ export function PenaltiesPage() {
             ))}
           </Table.Tbody>
         </Table>
-      )}
+      </TableCard>
+
+      <ConfirmModal
+        opened={confirmOpened}
+        title={confirmContent.title}
+        body={confirmContent.body}
+        confirmLabel={confirmContent.label}
+        danger={pending?.type === 'disable'}
+        onConfirm={confirm}
+        onClose={() => setConfirmOpened(false)}
+      />
     </Stack>
   );
 }

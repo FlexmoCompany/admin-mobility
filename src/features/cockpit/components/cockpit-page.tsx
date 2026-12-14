@@ -1,41 +1,33 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ActionIcon,
   Alert,
-  Badge,
+  Button,
   Card,
   Center,
+  Grid,
   Group,
   Loader,
-  Pagination,
   Progress,
-  RingProgress,
   Select,
-  SimpleGrid,
   Stack,
   Table,
   Text,
   TextInput,
-  ThemeIcon,
-  Tooltip,
   Title,
+  Tooltip,
 } from '@mantine/core';
 import { AreaChart, DonutChart } from '@mantine/charts';
-import {
-  IconAlertTriangle,
-  IconArrowRight,
-  IconCreditCard,
-  IconEye,
-  IconGasStation,
-  IconReload,
-  IconScale,
-  IconSearch,
-  IconUsers,
-} from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronRight, IconReload, IconSearch } from '@tabler/icons-react';
 
 import { getCockpitCashbackTotals } from '@/features/mobility-config/api';
+import { formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { getCockpitSummary, listCockpitSignals } from '../api/cockpit-api';
 import { ANALYTICS_WINDOW_DAYS, getCockpitAnalytics } from '../api/cockpit-analytics';
@@ -46,87 +38,6 @@ import type {
   ListCockpitSignalsParams,
 } from '../types';
 
-const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(value ?? 0);
-
-const formatDateTime = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value)
-      )
-    : '-';
-
-const formatNumber = (value?: number, maximumFractionDigits = 0) =>
-  new Intl.NumberFormat('fr-FR', { maximumFractionDigits }).format(value ?? 0);
-
-const formatCompactCurrency = (value?: number) =>
-  `${new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value ?? 0
-  )} F`;
-
-interface MetricProps {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: ReactNode;
-  color: string;
-  /** Part representee, quand elle a un sens : 0 a 100. */
-  ratio?: number;
-}
-
-/**
- * Indicateur du bandeau.
- *
- * Un nombre seul ne se lit pas : 10 conducteurs actifs est bon sur 12,
- * mauvais sur 400. L'anneau porte la proportion quand le rapport existe,
- * et disparait quand il n'existe pas plutot que d'en inventer un.
- */
-function Metric({ label, value, hint, icon, color, ratio }: MetricProps) {
-  return (
-    <Card withBorder radius="md" padding="lg">
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Stack gap={2} style={{ minWidth: 0 }}>
-          <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-            {label}
-          </Text>
-          <Text fw={800} size="1.75rem" lh={1.1}>
-            {value}
-          </Text>
-          {hint ? (
-            <Text size="xs" c="dimmed" lineClamp={1}>
-              {hint}
-            </Text>
-          ) : null}
-        </Stack>
-
-        {ratio === undefined ? (
-          <ThemeIcon variant="light" color={color} size={42} radius="md">
-            {icon}
-          </ThemeIcon>
-        ) : (
-          <RingProgress
-            size={62}
-            thickness={6}
-            roundCaps
-            sections={[{ value: Math.min(100, Math.max(0, ratio)), color }]}
-            label={
-              <Center>
-                <ThemeIcon variant="light" color={color} size={26} radius="xl">
-                  {icon}
-                </ThemeIcon>
-              </Center>
-            }
-          />
-        )}
-      </Group>
-    </Card>
-  );
-}
-
 /**
  * Les valeurs proposees sont celles que le backend sait traiter : seul
  * `allocation` produit des signaux aujourd'hui, les autres types sont
@@ -134,7 +45,7 @@ function Metric({ label, value, hint, icon, color, ratio }: MetricProps) {
  */
 const TONE_OPTIONS = [
   { value: 'critical', label: 'Critique' },
-  { value: 'high', label: 'Elevee' },
+  { value: 'high', label: 'Élevée' },
   { value: 'medium', label: 'Moyenne' },
   { value: 'low', label: 'Faible' },
   { value: 'healthy', label: 'Saine' },
@@ -142,21 +53,21 @@ const TONE_OPTIONS = [
 
 const KIND_OPTIONS = [{ value: 'allocation', label: 'Allocation' }];
 
-const PRODUCT_COLORS = ['indigo.5', 'orange.5', 'teal.5', 'grape.5', 'cyan.5'];
+const PRODUCT_COLORS = ['brand.5', 'success.5', 'warning.6', 'slate.6', 'brand.2'];
 
-const badgeColorByTone: Record<CockpitSignalTone, string> = {
-  critical: 'red',
-  high: 'orange',
-  medium: 'yellow',
-  low: 'blue',
-  healthy: 'green',
+const badgeToneBySignal: Record<CockpitSignalTone, Tone> = {
+  critical: 'error',
+  high: 'warning',
+  medium: 'warning',
+  low: 'info',
+  healthy: 'success',
 };
 
 /** Le reste de l'interface est en francais : les badges le sont aussi, et
  *  « allocation » tronque en « allo... » ne veut plus rien dire. */
 const labelByTone: Record<CockpitSignalTone, string> = {
   critical: 'Critique',
-  high: 'Elevee',
+  high: 'Élevée',
   medium: 'Moyenne',
   low: 'Faible',
   healthy: 'Saine',
@@ -171,15 +82,6 @@ const labelByKind: Record<CockpitSignalKind, string> = {
   sync: 'Synchro',
 };
 
-const badgeColorByKind: Record<CockpitSignalKind, string> = {
-  allocation: 'indigo',
-  'fuel-card': 'cyan',
-  driver: 'teal',
-  'fuel-purchase': 'violet',
-  recharge: 'pink',
-  sync: 'gray',
-};
-
 const DEFAULT_ACTIONS: CockpitAction[] = [
   {
     id: 'cards-balances',
@@ -191,7 +93,7 @@ const DEFAULT_ACTIONS: CockpitAction[] = [
   {
     id: 'drivers',
     label: 'Conducteurs',
-    description: 'Verifier les statuts creation carte TotalEnergies.',
+    description: 'Vérifier la création des cartes TotalEnergies.',
     tone: 'medium',
     navigateTo: '/drivers',
   },
@@ -212,7 +114,7 @@ const DEFAULT_ACTIONS: CockpitAction[] = [
   {
     id: 'incidents',
     label: 'Incidents',
-    description: 'Anomalies et supports operatifs.',
+    description: 'Anomalies et support opérationnel.',
     tone: 'critical',
     navigateTo: '/incidents',
   },
@@ -299,507 +201,406 @@ export function CockpitPage() {
     return action;
   });
 
+  const refresh = () => {
+    void summaryQuery.refetch();
+    void analyticsQuery.refetch();
+    void signalsQuery.refetch();
+  };
+
+  const signalsData = signalsQuery.data?.data;
+
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>Cockpit</Title>
-        <Text c="dimmed" mt={4}>
-          Vue operationnelle des signaux carburant, conducteurs et allocations.
-        </Text>
-      </div>
-
-      <Stack gap="xs">
-        <Group gap="xs">
-          <Text size="sm" fw={700}>
-            FlexMo × TotalEnergies
-          </Text>
-          <Badge
-            color={cashbackQuery.isError ? 'orange' : 'teal'}
-            variant="light"
-            size="sm"
-          >
-            {cashbackQuery.isError ? 'indisponible' : 'ledger'}
-          </Badge>
-        </Group>
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-          <Metric
-            label="Reçu Total (snapshot)"
-            value={formatCurrency(cashback?.totalReceivedFromPartner)}
-            hint={
-              cashback?.liters
-                ? `${formatNumber(cashback.liters, 1)} L cumulés`
-                : 'Somme des achats ledger'
-            }
-            icon={<IconGasStation size={16} />}
-            color="teal"
-          />
-          <Metric
-            label="Différentiel FlexMo"
-            value={formatCurrency(cashback?.flexmoSubsidy)}
-            hint="Négatif = FlexMo finance"
-            icon={<IconScale size={16} />}
-            color="indigo"
-          />
-          <Metric
-            label="Cashback versé chauffeur"
-            value={formatCurrency(cashback?.driverBonusPaid)}
-            hint="Cumul bonus snapshot"
-            icon={<IconUsers size={16} />}
-            color="teal"
-          />
-        </SimpleGrid>
-      </Stack>
+      <PageHeader
+        title="Cockpit opérations"
+        context="Côte d'Ivoire · XOF"
+        actions={
+          <Button variant="default" leftSection={<IconReload size={16} />} onClick={refresh}>
+            Actualiser
+          </Button>
+        }
+      />
 
       {summaryQuery.isError || signalsQuery.isError ? (
-        <Alert
-          color="red"
-          icon={<IconAlertTriangle size={18} />}
-          title="Indicateurs cockpit indisponibles"
-        >
+        <Alert color="red" icon={<IconAlertTriangle size={18} />} title="Indicateurs cockpit indisponibles">
           {(summaryQuery.error ?? signalsQuery.error) instanceof Error
             ? (summaryQuery.error ?? signalsQuery.error)?.message
             : 'Les services tiers et finance sont injoignables.'}
         </Alert>
       ) : null}
 
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
-        <Metric
+      <KpiGrid>
+        <KpiCard
           label="Conducteurs actifs"
           value={formatNumber(summary?.activeDrivers)}
           hint={`${formatNumber(summary?.activeCards)} cartes actives`}
-          icon={<IconUsers size={16} />}
-          color="teal"
         />
-        <Metric
+        <KpiCard
           label="Volume du jour"
           value={`${formatNumber(summary?.totalLitersToday, 1)} L`}
-          hint={`${formatNumber(windowTotals.liters, 0)} L sur ${ANALYTICS_WINDOW_DAYS} jours`}
-          icon={<IconGasStation size={16} />}
-          color="blue"
+          hint={`${formatNumber(windowTotals.liters)} L sur ${ANALYTICS_WINDOW_DAYS} jours`}
         />
-        <Metric
+        <KpiCard
           label="Allocations en attente"
           value={formatNumber(summary?.pendingAllocations)}
+          tone={(summary?.failedAllocations ?? 0) > 0 ? 'warning' : 'neutral'}
           hint={`${formatNumber(summary?.queuedAllocations)} en file, ${formatNumber(
             summary?.failedAllocations
-          )} en echec`}
-          icon={<IconCreditCard size={16} />}
-          color={(summary?.failedAllocations ?? 0) > 0 ? 'orange' : 'blue'}
+          )} en échec`}
         />
-        <Metric
-          label="Ecarts de solde"
+        <KpiCard
+          label="Écarts de solde"
           value={formatNumber(summary?.balanceDiffCount)}
+          tone={(summary?.balanceDiffCount ?? 0) > 0 ? 'error' : 'neutral'}
           hint={
             summary?.activeCards
               ? `sur ${formatNumber(summary.activeCards)} cartes actives`
               : undefined
           }
-          icon={<IconScale size={16} />}
-          color={(summary?.balanceDiffCount ?? 0) > 0 ? 'red' : 'teal'}
-          ratio={
-            summary?.activeCards
-              ? ((summary.balanceDiffCount ?? 0) / summary.activeCards) * 100
-              : undefined
-          }
         />
-      </SimpleGrid>
+      </KpiGrid>
+
+      <Stack gap="xs">
+        <Group gap="xs">
+          <Title order={4}>FlexMo × TotalEnergies</Title>
+          <StatusBadge tone={cashbackQuery.isError ? 'warning' : 'success'}>
+            {cashbackQuery.isError ? 'Indisponible' : 'Grand livre'}
+          </StatusBadge>
+        </Group>
+        <KpiGrid cols={3}>
+          <KpiCard
+            label="Reçu Total"
+            value={formatXof(cashback?.totalReceivedFromPartner)}
+            hint={
+              cashback?.liters
+                ? `${formatNumber(cashback.liters, 1)} L cumulés`
+                : 'Somme des achats du grand livre'
+            }
+          />
+          <KpiCard
+            label="Différentiel FlexMo"
+            value={formatXof(cashback?.flexmoSubsidy)}
+            tone="info"
+            hint="Négatif = FlexMo finance"
+          />
+          <KpiCard
+            label="Cashback versé aux chauffeurs"
+            value={formatXof(cashback?.driverBonusPaid)}
+            tone="success"
+            hint="Cumul des bonus"
+          />
+        </KpiGrid>
+      </Stack>
 
       {analytics?.truncated ? (
-        <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />}>
-          La periode compte {formatNumber(analytics.totalPurchases)} achats : les graphiques ne
-          portent que sur les plus recents.
+        <Alert color="yellow" icon={<IconAlertTriangle size={16} />}>
+          La période compte {formatNumber(analytics.totalPurchases)} achats : les graphiques ne
+          portent que sur les plus récents.
         </Alert>
       ) : null}
 
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
-        <Card withBorder radius="md" padding="lg" style={{ gridColumn: 'span 2' }}>
-          <Group justify="space-between" align="flex-start" mb="md">
-            <Stack gap={2}>
-              <Text fw={700}>Volume carburant</Text>
-              <Text size="xs" c="dimmed">
-                {ANALYTICS_WINDOW_DAYS} derniers jours &middot;{' '}
-                {formatNumber(windowTotals.transactions)} achats &middot;{' '}
-                {formatCompactCurrency(windowTotals.amount)}
-              </Text>
-            </Stack>
-            <Tooltip label="Rafraichir">
-              <ActionIcon
-                variant="subtle"
-                onClick={() => {
-                  summaryQuery.refetch();
-                  analyticsQuery.refetch();
-                  signalsQuery.refetch();
-                }}
-              >
-                <IconReload size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-
-          {analyticsQuery.isLoading ? (
-            <Center h={240}>
-              <Loader size="sm" />
-            </Center>
-          ) : windowTotals.transactions === 0 ? (
-            <Center h={240}>
-              <Text c="dimmed" size="sm">
-                Aucun achat sur la periode.
-              </Text>
-            </Center>
-          ) : (
-            <AreaChart
-              h={240}
-              data={analytics?.series ?? []}
-              dataKey="label"
-              withGradient
-              withDots={false}
-              curveType="monotone"
-              tickLine="x"
-              gridAxis="y"
-              valueFormatter={(value) => `${formatNumber(value, 1)} L`}
-              series={[{ name: 'liters', label: 'Litres', color: 'blue.5' }]}
-            />
-          )}
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Text fw={700}>Allocations</Text>
-          <Text size="xs" c="dimmed" mb="sm">
-            Cycle de vie des rechargements de carte
-          </Text>
-
-          {(analytics?.allocations.length ?? 0) === 0 ? (
-            <Center h={200}>
-              <Text c="dimmed" size="sm">
-                Aucune allocation.
-              </Text>
-            </Center>
-          ) : (
-            <Stack gap="sm" align="center">
-              <DonutChart
-                h={180}
-                thickness={22}
-                paddingAngle={2}
-                withLabelsLine={false}
-                data={analytics?.allocations ?? []}
-                tooltipDataSource="segment"
-                chartLabel={formatNumber(
-                  (analytics?.allocations ?? []).reduce((sum, slice) => sum + slice.value, 0)
-                )}
+      <Grid gutter="md">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <SectionCard
+            h="100%"
+            title="Volume carburant"
+            description={`${ANALYTICS_WINDOW_DAYS} derniers jours · ${formatNumber(
+              windowTotals.transactions
+            )} achats · ${formatXof(windowTotals.amount)}`}
+          >
+            {analyticsQuery.isLoading ? (
+              <Center h={260}>
+                <Loader size="sm" />
+              </Center>
+            ) : windowTotals.transactions === 0 ? (
+              <Center h={260}>
+                <Text c="dimmed">Aucun achat sur la période.</Text>
+              </Center>
+            ) : (
+              <AreaChart
+                h={260}
+                data={analytics?.series ?? []}
+                dataKey="label"
+                withGradient
+                withDots={false}
+                curveType="monotone"
+                tickLine="x"
+                gridAxis="y"
+                valueFormatter={(value) => `${formatNumber(value, 1)} L`}
+                series={[{ name: 'liters', label: 'Litres', color: 'brand.5' }]}
               />
-              <Stack gap={4} w="100%">
-                {(analytics?.allocations ?? []).map((slice) => (
-                  <Group key={slice.name} justify="space-between" gap="xs">
-                    <Group gap={6}>
-                      <ThemeIcon size={10} radius="xl" color={slice.color.split('.')[0]} />
-                      <Text size="sm" c="dimmed">
-                        {slice.name}
-                      </Text>
-                    </Group>
-                    <Text size="sm" fw={600}>
-                      {formatNumber(slice.value)}
-                    </Text>
-                  </Group>
-                ))}
-              </Stack>
-            </Stack>
-          )}
-        </Card>
-      </SimpleGrid>
+            )}
+          </SectionCard>
+        </Grid.Col>
 
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
-        <Card withBorder radius="md" padding="lg" style={{ gridColumn: 'span 2' }}>
-          <Text fw={700}>Stations les plus servies</Text>
-          <Text size="xs" c="dimmed" mb="md">
-            Volume distribue sur {ANALYTICS_WINDOW_DAYS} jours
-          </Text>
-
-          {(analytics?.stations.length ?? 0) === 0 ? (
-            <Text c="dimmed" size="sm">
-              Aucun achat sur la periode.
-            </Text>
-          ) : (
-            <Stack gap="md">
-              {(analytics?.stations ?? []).map((station) => (
-                <Stack key={station.name} gap={6}>
-                  <Group justify="space-between" gap="xs" wrap="nowrap">
-                    <Text size="sm" lineClamp={1}>
-                      {station.name}
-                    </Text>
-                    <Group gap="xs" wrap="nowrap">
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <SectionCard h="100%" title="Raccourcis d'exécution" description="Accès direct aux files de traitement">
+            <Stack gap="xs">
+              {actions.map((action) => (
+                <Card
+                  key={action.id}
+                  component={Link}
+                  to={action.navigateTo ?? '/cockpit'}
+                  className="fm-link-card"
+                  padding="sm"
+                  radius="sm"
+                  bg="var(--fm-surface-subtle)"
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="sm">
+                    <div style={{ minWidth: 0 }}>
                       <Text size="sm" fw={600}>
+                        {action.label}
+                      </Text>
+                      <Text size="sm" c="dimmed" lineClamp={1}>
+                        {action.description}
+                      </Text>
+                    </div>
+                    <Group gap="xs" wrap="nowrap">
+                      {action.count !== undefined ? (
+                        <Text fw={700} className="tabular">
+                          {formatNumber(action.count)}
+                        </Text>
+                      ) : null}
+                      <IconChevronRight size={16} color="var(--fm-icon)" />
+                    </Group>
+                  </Group>
+                </Card>
+              ))}
+            </Stack>
+          </SectionCard>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <SectionCard h="100%" title="Stations les plus servies" description={`Volume sur ${ANALYTICS_WINDOW_DAYS} jours`}>
+            {(analytics?.stations.length ?? 0) === 0 ? (
+              <Text c="dimmed">Aucun achat sur la période.</Text>
+            ) : (
+              <Stack gap="md">
+                {(analytics?.stations ?? []).map((station) => (
+                  <Stack key={station.name} gap={6}>
+                    <Group justify="space-between" gap="xs" wrap="nowrap">
+                      <Text size="sm" lineClamp={1}>
+                        {station.name}
+                      </Text>
+                      <Text size="sm" fw={600} className="tabular" style={{ whiteSpace: 'nowrap' }}>
                         {formatNumber(station.liters, 1)} L
                       </Text>
-                      <Text size="xs" c="dimmed">
-                        {station.transactions} achat(s)
-                      </Text>
                     </Group>
-                  </Group>
-                  <Progress
-                    value={maxStationLiters > 0 ? (station.liters / maxStationLiters) * 100 : 0}
-                    color="blue.5"
-                    radius="xl"
-                    size="sm"
-                  />
-                </Stack>
-              ))}
-            </Stack>
-          )}
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Text fw={700}>Produits</Text>
-          <Text size="xs" c="dimmed" mb="sm">
-            Repartition du volume
-          </Text>
-
-          {(analytics?.products.length ?? 0) === 0 ? (
-            <Center h={180}>
-              <Text c="dimmed" size="sm">
-                Aucun achat sur la periode.
-              </Text>
-            </Center>
-          ) : (
-            <Stack gap="sm" align="center">
-              <DonutChart
-                h={180}
-                thickness={22}
-                paddingAngle={2}
-                withLabelsLine={false}
-                tooltipDataSource="segment"
-                data={(analytics?.products ?? []).map((product, index) => ({
-                  name: product.name,
-                  value: product.liters,
-                  color: PRODUCT_COLORS[index % PRODUCT_COLORS.length],
-                }))}
-              />
-              <Stack gap={4} w="100%">
-                {(analytics?.products ?? []).map((product, index) => (
-                  <Group key={product.name} justify="space-between" gap="xs">
-                    <Group gap={6} wrap="nowrap">
-                      <ThemeIcon
-                        size={10}
-                        radius="xl"
-                        color={PRODUCT_COLORS[index % PRODUCT_COLORS.length].split('.')[0]}
-                      />
-                      <Text size="sm" c="dimmed" lineClamp={1}>
-                        {product.name}
-                      </Text>
-                    </Group>
-                    <Text size="sm" fw={600}>
-                      {formatNumber(product.liters, 1)} L
-                    </Text>
-                  </Group>
+                    <Progress
+                      value={maxStationLiters > 0 ? (station.liters / maxStationLiters) * 100 : 0}
+                      color="brand.5"
+                      radius="xl"
+                      size="sm"
+                      aria-label={`${station.transactions} achat(s)`}
+                    />
+                  </Stack>
                 ))}
               </Stack>
-            </Stack>
-          )}
-        </Card>
-      </SimpleGrid>
+            )}
+          </SectionCard>
+        </Grid.Col>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" mb="sm">
-          <Text fw={700}>Actions rapides</Text>
-          <Text size="xs" c="dimmed">
-            Les compteurs pointent vers la liste correspondante
-          </Text>
-        </Group>
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 3, xl: 5 }} spacing="sm">
-          {actions.map((action) => {
-            const body = (
-              <Stack gap={6}>
-                <Group justify="space-between" wrap="nowrap" gap="xs">
-                  {/* Le libelle est du texte, pas un badge : « Achats carburant »
-                      tronque en « Achats carbur... » ne se lit plus. */}
-                  <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
-                    <ThemeIcon size={8} radius="xl" color={badgeColorByTone[action.tone]} />
-                    <Text size="xs" fw={700} c="dimmed" lineClamp={2}>
-                      {action.label}
-                    </Text>
-                  </Group>
-                  {action.navigateTo ? (
-                    <ThemeIcon variant="subtle" color={badgeColorByTone[action.tone]} size="sm">
-                      <IconArrowRight size={14} />
-                    </ThemeIcon>
-                  ) : null}
-                </Group>
-                <Text fw={800} size="1.4rem" lh={1.1}>
-                  {action.count !== undefined ? formatNumber(action.count) : '\u2014'}
-                </Text>
-                <Text size="xs" c="dimmed" lineClamp={2}>
-                  {action.description}
-                </Text>
-              </Stack>
-            );
-
-            return action.navigateTo ? (
-              <Card
-                key={action.id}
-                withBorder
-                padding="md"
-                radius="sm"
-                component={Link}
-                to={action.navigateTo}
-                style={{ textDecoration: 'none', color: 'inherit' }}
-              >
-                {body}
-              </Card>
+        <Grid.Col span={{ base: 12, md: 6, lg: 4 }}>
+          <SectionCard h="100%" title="Allocations" description="Cycle de vie des rechargements de carte">
+            {(analytics?.allocations.length ?? 0) === 0 ? (
+              <Center h={200}>
+                <Text c="dimmed">Aucune allocation.</Text>
+              </Center>
             ) : (
-              <Card key={action.id} withBorder padding="md" radius="sm">
-                {body}
-              </Card>
-            );
-          })}
-        </SimpleGrid>
-      </Card>
+              <Stack gap="sm" align="center">
+                <DonutChart
+                  h={180}
+                  thickness={22}
+                  paddingAngle={2}
+                  withLabelsLine={false}
+                  data={analytics?.allocations ?? []}
+                  tooltipDataSource="segment"
+                  chartLabel={formatNumber(
+                    (analytics?.allocations ?? []).reduce((sum, slice) => sum + slice.value, 0)
+                  )}
+                />
+                <Legend
+                  items={(analytics?.allocations ?? []).map((slice) => ({
+                    name: slice.name,
+                    color: slice.color,
+                    value: formatNumber(slice.value),
+                  }))}
+                />
+              </Stack>
+            )}
+          </SectionCard>
+        </Grid.Col>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" mb="sm">
-          <Text fw={700}>Signaux operatifs</Text>
-          <Text size="xs" c="dimmed">
-            {signalsQuery.data?.data?.total ?? signals.length} signaux
+        <Grid.Col span={{ base: 12, md: 6, lg: 4 }}>
+          <SectionCard h="100%" title="Produits" description="Répartition du volume">
+            {(analytics?.products.length ?? 0) === 0 ? (
+              <Center h={200}>
+                <Text c="dimmed">Aucun achat sur la période.</Text>
+              </Center>
+            ) : (
+              <Stack gap="sm" align="center">
+                <DonutChart
+                  h={180}
+                  thickness={22}
+                  paddingAngle={2}
+                  withLabelsLine={false}
+                  tooltipDataSource="segment"
+                  data={(analytics?.products ?? []).map((product, index) => ({
+                    name: product.name,
+                    value: product.liters,
+                    color: PRODUCT_COLORS[index % PRODUCT_COLORS.length],
+                  }))}
+                />
+                <Legend
+                  items={(analytics?.products ?? []).map((product, index) => ({
+                    name: product.name,
+                    color: PRODUCT_COLORS[index % PRODUCT_COLORS.length],
+                    value: `${formatNumber(product.liters, 1)} L`,
+                  }))}
+                />
+              </Stack>
+            )}
+          </SectionCard>
+        </Grid.Col>
+      </Grid>
+
+      <TableCard
+        title="Signaux à traiter"
+        description="Anomalies d'allocation et actions en attente"
+        minWidth={900}
+        loading={signalsQuery.isLoading}
+        empty={signals.length === 0}
+        emptyMessage="Aucun signal à traiter."
+        pagination={{
+          page,
+          limit: 10,
+          total: signalsData?.total ?? signals.length,
+          totalPages: signalsData?.totalPages ?? 1,
+          noun: 'signaux',
+          onChange: setPage,
+        }}
+        toolbar={
+          <>
+            <TextInput
+              placeholder="Filtrer un signal..."
+              aria-label="Rechercher dans les signaux"
+              leftSection={<IconSearch size={16} />}
+              w={260}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              placeholder="Toutes les criticités"
+              aria-label="Criticité"
+              data={TONE_OPTIONS}
+              value={tone || null}
+              clearable
+              w={200}
+              onChange={(value) => {
+                setTone((value as CockpitSignalTone | null) ?? '');
+                setPage(1);
+              }}
+            />
+            <Select
+              placeholder="Tous les types"
+              aria-label="Type de signal"
+              data={KIND_OPTIONS}
+              value={kind || null}
+              clearable
+              w={180}
+              onChange={(value) => {
+                setKind((value as CockpitSignalKind | null) ?? '');
+                setPage(1);
+              }}
+            />
+          </>
+        }
+      >
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Signal métier</Table.Th>
+              <Table.Th>Type</Table.Th>
+              <Table.Th>Responsable</Table.Th>
+              <Table.Th ta="right">Impact</Table.Th>
+              <Table.Th>Criticité</Table.Th>
+              <Table.Th ta="right">Action</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {signals.map((signal) => (
+              <Table.Tr key={signal.id}>
+                <Table.Td maw={420}>
+                  <Text fw={600}>{signal.title}</Text>
+                  <Text size="sm" c="dimmed">
+                    {signal.subtitle} · {formatDateTime(signal.updatedAt)}
+                  </Text>
+                  <Tooltip label={signal.signal} multiline maw={420}>
+                    <Text size="xs" c="dimmed" lineClamp={1}>
+                      {signal.signal}
+                    </Text>
+                  </Tooltip>
+                </Table.Td>
+                <Table.Td>{labelByKind[signal.kind] ?? signal.kind}</Table.Td>
+                <Table.Td>{signal.owner}</Table.Td>
+                <Table.Td ta="right" fw={600} style={{ whiteSpace: 'nowrap' }}>
+                  {signal.amountLabel.includes('FCFA')
+                    ? formatXof(Number(signal.amountLabel.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0)
+                    : signal.amountLabel}
+                </Table.Td>
+                <Table.Td>
+                  <StatusBadge tone={badgeToneBySignal[signal.tone]}>
+                    {labelByTone[signal.tone] ?? signal.tone}
+                  </StatusBadge>
+                </Table.Td>
+                <Table.Td ta="right">
+                  {signal.retryable ? (
+                    <Button component={Link} to={signal.navigateTo ?? '/cards-balances'} size="xs">
+                      Relancer
+                    </Button>
+                  ) : signal.navigateTo ? (
+                    <Button component={Link} to={signal.navigateTo} size="xs" variant="default">
+                      Ouvrir la fiche
+                    </Button>
+                  ) : null}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
+    </Stack>
+  );
+}
+
+function Legend({ items }: { items: { name: string; color: string; value: string }[] }) {
+  return (
+    <Stack gap={4} w="100%">
+      {items.map((item) => (
+        <Group key={item.name} justify="space-between" gap="xs" wrap="nowrap">
+          <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+            <span
+              aria-hidden
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 3,
+                flexShrink: 0,
+                background: `var(--mantine-color-${item.color.replace('.', '-')})`,
+              }}
+            />
+            <Text size="sm" c="dimmed" lineClamp={1}>
+              {item.name}
+            </Text>
+          </Group>
+          <Text size="sm" fw={600} className="tabular">
+            {item.value}
           </Text>
         </Group>
-        <Group wrap="wrap">
-          <TextInput
-            placeholder="Rechercher dans les signaux..."
-            leftSection={<IconSearch size={16} />}
-            w={260}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Toutes criticites"
-            aria-label="Criticite"
-            data={TONE_OPTIONS}
-            value={tone}
-            clearable
-            w={180}
-            onChange={(value) => {
-              setTone((value as CockpitSignalTone | null) ?? '');
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Tous les types"
-            aria-label="Type de signal"
-            data={KIND_OPTIONS}
-            value={kind}
-            clearable
-            w={200}
-            onChange={(value) => {
-              setKind((value as CockpitSignalKind | null) ?? '');
-              setPage(1);
-            }}
-          />
-        </Group>
-
-        <Table.ScrollContainer minWidth={1080} mt="md">
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Ton</Table.Th>
-                <Table.Th>Type</Table.Th>
-                <Table.Th>Titre</Table.Th>
-                <Table.Th>Proprietaire</Table.Th>
-                <Table.Th>Montant</Table.Th>
-                <Table.Th>Signal</Table.Th>
-                <Table.Th>Mise a jour</Table.Th>
-                <Table.Th>Tags</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {signals.map((signal) => (
-                <Table.Tr key={signal.id}>
-                  <Table.Td>
-                    <Badge color={badgeColorByTone[signal.tone]} variant="light">
-                      {labelByTone[signal.tone] ?? signal.tone}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge color={badgeColorByKind[signal.kind]} variant="light">
-                      {labelByKind[signal.kind] ?? signal.kind}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Stack gap={2}>
-                      <Text fw={600}>{signal.title}</Text>
-                      <Text size="sm" c="dimmed">
-                        {signal.subtitle}
-                      </Text>
-                    </Stack>
-                  </Table.Td>
-                  <Table.Td>{signal.owner}</Table.Td>
-                  <Table.Td>
-                    {signal.amountLabel.includes('FCFA') ? formatCurrency(
-                      Number(signal.amountLabel.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0
-                    ) : signal.amountLabel}
-                  </Table.Td>
-                  <Table.Td>
-                    <Tooltip label={signal.signal}>
-                      <Text size="sm" lineClamp={2}>
-                        {signal.signal}
-                      </Text>
-                    </Tooltip>
-                  </Table.Td>
-                  <Table.Td>{formatDateTime(signal.updatedAt)}</Table.Td>
-                  <Table.Td>
-                    <Group gap={4}>
-                      {signal.tags.slice(0, 3).map((tag) => (
-                        <Badge key={tag} size="sm" variant="outline">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap={4} wrap="nowrap">
-                      {signal.navigateTo ? (
-                        <Tooltip label="Ouvrir le detail">
-                          <ActionIcon
-                            component={Link}
-                            to={signal.navigateTo}
-                            variant="subtle"
-                            aria-label="Voir le detail"
-                          >
-                            <IconEye size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      ) : null}
-                      {signal.retryable ? (
-                        <Tooltip label="Relancer (disponible depuis la liste dediee)">
-                          <ActionIcon component={Link} to={signal.navigateTo ?? '/cards-balances'} variant="subtle" aria-label="Relancer">
-                            <IconReload size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      ) : null}
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-              {signals.length === 0 && !signalsQuery.isLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={9}>
-                    <Text c="dimmed">Aucun signal operatif trouve.</Text>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-
-        <Group justify="flex-end" mt="md">
-          <Pagination
-            value={page}
-            onChange={setPage}
-            total={signalsQuery.data?.data?.totalPages ?? 1}
-          />
-        </Group>
-      </Card>
+      ))}
     </Stack>
   );
 }

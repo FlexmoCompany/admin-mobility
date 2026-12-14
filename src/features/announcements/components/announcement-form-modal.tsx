@@ -227,7 +227,7 @@ export function AnnouncementFormModal({
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Stack gap="xs">
+          <Stack gap="xs" className="fm-well">
             <Text size="sm" fw={500}>
               Aperçu sur l'accueil
             </Text>

@@ -2,28 +2,38 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
+  Alert,
+  Anchor,
   Badge,
   Button,
   Card,
+  Grid,
   Group,
-  Modal,
-  SimpleGrid,
+  Menu,
   Stack,
   Table,
+  Tabs,
   Text,
   Tooltip,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
-  IconArrowLeft,
   IconCreditCard,
+  IconDots,
   IconEdit,
   IconKey,
   IconRefresh,
   IconReload,
-  IconUserOff,
+  IconTrash,
 } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
+
+import { formatDate, formatNumber, formatXof } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
 
 import { listPartners } from '@/features/partners/api/partners-api';
 
@@ -59,23 +69,24 @@ type DetailAction =
   | {type: 'resetPin'}
   | {type: 'delete'};
 
-const badgeColorByStatus: Record<DriverStatus, string> = {
-  active: 'green',
-  inactive: 'gray',
-  suspended: 'red',
+const toneByStatus: Record<DriverStatus, Tone> = {
+  active: 'success',
+  inactive: 'neutral',
+  suspended: 'error',
 };
 
-const badgeColorByFuelCardStatus: Record<FuelCardStatus, string> = {
-  active: 'green',
-  inactive: 'gray',
+const labelByStatus: Record<DriverStatus, string> = {
+  active: 'Actif',
+  inactive: 'Inactif',
+  suspended: 'Suspendu',
 };
 
-const badgeColorByFuelCardCreationStatus: Record<FuelCardCreationStatus, string> = {
-  idle: 'gray',
-  queued: 'yellow',
-  processing: 'blue',
-  success: 'green',
-  failed: 'red',
+const toneByCreationStatus: Record<FuelCardCreationStatus, Tone> = {
+  idle: 'neutral',
+  queued: 'warning',
+  processing: 'info',
+  success: 'success',
+  failed: 'error',
 };
 
 const formatFuelCardCreationStatus = (value?: FuelCardCreationStatus) => {
@@ -85,26 +96,14 @@ const formatFuelCardCreationStatus = (value?: FuelCardCreationStatus) => {
     case 'processing':
       return 'En cours';
     case 'success':
-      return 'Creee';
+      return 'Créée';
     case 'failed':
-      return 'Echec';
+      return 'Échec';
     case 'idle':
     default:
       return 'En attente';
   }
 };
-
-const formatDate = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium'}).format(new Date(value))
-    : '-';
-
-const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(value ?? 0);
 
 const buildDriverName = (driver?: DriverRecord | null) =>
   driver ? [driver.firstName, driver.lastName].filter(Boolean).join(' ') || 'Conducteur sans nom' : '-';
@@ -117,13 +116,13 @@ const buildAgentName = (driver?: DriverRecord | null) =>
 const formatVehicleStatus = (value?: DriverVehicle['status']) => {
   switch (value) {
     case 'assigned':
-      return 'assigne';
+      return 'Assigné';
     case 'available':
-      return 'disponible';
+      return 'Disponible';
     case 'maintenance':
-      return 'maintenance';
+      return 'Maintenance';
     case 'out_of_service':
-      return 'hors service';
+      return 'Hors service';
     default:
       return '-';
   }
@@ -136,7 +135,7 @@ const formatFuelType = (value?: DriverVehicle['fuelType']) => {
     case 'diesel':
       return 'diesel';
     case 'electric':
-      return 'electrique';
+      return 'électrique';
     case 'hybrid':
       return 'hybride';
     default:
@@ -147,24 +146,32 @@ const formatFuelType = (value?: DriverVehicle['fuelType']) => {
 const formatPurchaseStatus = (value?: DriverFuelPurchase['status']) => {
   switch (value) {
     case 'completed':
-      return 'termine';
+      return 'Validé';
     case 'pending':
-      return 'en attente';
+      return 'En attente';
     case 'processing':
-      return 'en cours';
+      return 'En cours';
     case 'failed':
-      return 'echec';
+      return 'Échec';
     case 'cancelled':
-      return 'annule';
+      return 'Annulé';
     default:
       return '-';
   }
 };
 
+const toneByPurchaseStatus: Record<NonNullable<DriverFuelPurchase['status']>, Tone> = {
+  completed: 'success',
+  pending: 'warning',
+  processing: 'info',
+  failed: 'error',
+  cancelled: 'neutral',
+};
+
 const formatPaymentMethod = (value?: DriverFuelPurchase['paymentMethod']) => {
   switch (value) {
     case 'cash':
-      return 'especes';
+      return 'espèces';
     case 'card':
       return 'carte';
     case 'mobile_money':
@@ -183,12 +190,12 @@ const describeAction = (action: DetailAction | null) => {
 
   if (action.type === 'status') {
     return {
-      title: action.nextStatus === 'suspended' ? 'Suspendre le conducteur' : 'Reactiver le conducteur',
+      title: action.nextStatus === 'suspended' ? 'Suspendre le conducteur' : 'Réactiver le conducteur',
       body:
         action.nextStatus === 'suspended'
-          ? 'Le conducteur sera suspendu jusqu a une reactivation manuelle.'
-          : 'Le conducteur retrouvera son acces des validation de cette action.',
-      confirmLabel: action.nextStatus === 'suspended' ? 'Suspendre' : 'Reactiver',
+          ? 'Le conducteur sera suspendu jusqu’à une réactivation manuelle.'
+          : 'Le conducteur retrouvera son accès dès la validation de cette action.',
+      confirmLabel: action.nextStatus === 'suspended' ? 'Suspendre' : 'Réactiver',
     };
   }
 
@@ -197,12 +204,12 @@ const describeAction = (action: DetailAction | null) => {
       title:
         action.nextStatus === 'active'
           ? 'Activer la carte carburant'
-          : 'Desactiver la carte carburant',
+          : 'Désactiver la carte carburant',
       body:
         action.nextStatus === 'active'
           ? 'La carte carburant sera de nouveau utilisable.'
-          : 'La carte carburant sera bloquee jusqu a nouvelle activation.',
-      confirmLabel: action.nextStatus === 'active' ? 'Activer' : 'Desactiver',
+          : 'La carte carburant sera bloquée jusqu’à une nouvelle activation.',
+      confirmLabel: action.nextStatus === 'active' ? 'Activer' : 'Désactiver',
     };
   }
 
@@ -216,9 +223,9 @@ const describeAction = (action: DetailAction | null) => {
   }
 
   return {
-    title: 'Reinitialiser le code PIN',
-    body: 'Un nouveau code PIN a 4 chiffres sera genere pour ce conducteur.',
-    confirmLabel: 'Reinitialiser',
+    title: 'Réinitialiser le code PIN',
+    body: 'Un nouveau code PIN à 4 chiffres sera généré pour ce conducteur.',
+    confirmLabel: 'Réinitialiser',
   };
 };
 
@@ -276,7 +283,7 @@ export function DriverDetailPage() {
     mutationFn: async (payload: UpdateDriverPayload) => {
       const response = await updateDriver(driverId, payload);
       if (!response.success) {
-        throw new Error(response.message || 'Mise a jour conducteur impossible.');
+        throw new Error(response.message || 'Mise à jour conducteur impossible.');
       }
 
       return response;
@@ -285,17 +292,17 @@ export function DriverDetailPage() {
       setIsEditModalOpen(false);
       notifications.show({
         color: 'green',
-        title: 'Conducteur mis a jour',
-        message: response.message || 'Les informations du conducteur ont ete mises a jour.',
+        title: 'Conducteur mis à jour',
+        message: response.message || 'Les informations du conducteur ont été mises à jour.',
       });
       refreshDriver();
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Mise a jour impossible',
+        title: 'Mise à jour impossible',
         message:
-          error instanceof Error ? error.message : 'La mise a jour du conducteur a echoue.',
+          error instanceof Error ? error.message : 'La mise à jour du conducteur a échoué.',
       });
     },
   });
@@ -339,8 +346,8 @@ export function DriverDetailPage() {
       setDetailAction(null);
       notifications.show({
         color: 'green',
-        title: 'Statut mis a jour',
-        message: response.message || 'Le statut du conducteur a ete modifie.',
+        title: 'Statut mis à jour',
+        message: response.message || 'Le statut du conducteur a été modifié.',
       });
       refreshDriver();
     },
@@ -348,7 +355,7 @@ export function DriverDetailPage() {
       notifications.show({
         color: 'red',
         title: 'Action impossible',
-        message: error instanceof Error ? error.message : 'Le statut n a pas pu etre modifie.',
+        message: error instanceof Error ? error.message : 'Le statut n’a pas pu être modifié.',
       });
     },
   });
@@ -366,8 +373,8 @@ export function DriverDetailPage() {
       setDetailAction(null);
       notifications.show({
         color: 'green',
-        title: 'Carte carburant mise a jour',
-        message: response.message || 'Le statut de la carte carburant a ete modifie.',
+        title: 'Carte carburant mise à jour',
+        message: response.message || 'Le statut de la carte carburant a été modifié.',
       });
       refreshDriver();
     },
@@ -376,7 +383,7 @@ export function DriverDetailPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'Le statut de la carte carburant a echoue.',
+          error instanceof Error ? error.message : 'Le statut de la carte carburant a échoué.',
       });
     },
   });
@@ -385,7 +392,7 @@ export function DriverDetailPage() {
     mutationFn: async () => {
       const response = await resetDriverPin(driverId);
       if (!response.success) {
-        throw new Error(response.message || 'Reinitialisation du code PIN impossible.');
+        throw new Error(response.message || 'Réinitialisation du code PIN impossible.');
       }
 
       return response;
@@ -396,10 +403,10 @@ export function DriverDetailPage() {
         response.data && 'pinCode' in response.data ? response.data.pinCode : undefined;
       notifications.show({
         color: 'green',
-        title: 'Code PIN reinitialise',
+        title: 'Code PIN réinitialisé',
         message: pinCode
           ? `Nouveau code PIN: ${pinCode}`
-          : response.message || 'Un nouveau code PIN a ete genere.',
+          : response.message || 'Un nouveau code PIN a été généré.',
       });
     },
     onError: (error) => {
@@ -407,7 +414,7 @@ export function DriverDetailPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'Le code PIN n a pas pu etre reinitialise.',
+          error instanceof Error ? error.message : 'Le code PIN n’a pas pu être réinitialisé.',
       });
     },
   });
@@ -416,15 +423,15 @@ export function DriverDetailPage() {
     mutationFn: async () => {
       const response = await triggerFuelCardCreation(driverId);
       if (!response.success) {
-        throw new Error(response.message || 'Demande creation carte TE impossible.');
+        throw new Error(response.message || 'Demande création carte TE impossible.');
       }
       return response;
     },
     onSuccess: (response) => {
       notifications.show({
         color: 'green',
-        title: 'Creation carte carburant demandee',
-        message: response.message || 'Une demande de creation a ete mise en file.',
+        title: 'Création carte carburant demandée',
+        message: response.message || 'Une demande de création a été mise en file.',
       });
       refreshDriver();
     },
@@ -433,7 +440,7 @@ export function DriverDetailPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'La creation de la carte n a pas pu etre demandee.',
+          error instanceof Error ? error.message : 'La création de la carte n’a pas pu être demandée.',
       });
     },
   });
@@ -442,15 +449,15 @@ export function DriverDetailPage() {
     mutationFn: async () => {
       const response = await retryFuelCardCreation(driverId);
       if (!response.success) {
-        throw new Error(response.message || 'Relance creation carte TE impossible.');
+        throw new Error(response.message || 'Relance création carte TE impossible.');
       }
       return response;
     },
     onSuccess: (response) => {
       notifications.show({
         color: 'green',
-        title: 'Relance carte carburant demandee',
-        message: response.message || 'Une nouvelle tentative de creation a ete mise en file.',
+        title: 'Relance carte carburant demandée',
+        message: response.message || 'Une nouvelle tentative de création a été mise en file.',
       });
       refreshDriver();
     },
@@ -459,7 +466,7 @@ export function DriverDetailPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'La relance de la carte n a pas pu etre demandee.',
+          error instanceof Error ? error.message : 'La relance de la carte n’a pas pu être demandée.',
       });
     },
   });
@@ -475,8 +482,8 @@ export function DriverDetailPage() {
     onSuccess: (response) => {
       notifications.show({
         color: 'green',
-        title: 'Synchronisation solde demandee',
-        message: response.message || 'Une synchronisation du solde carte a ete demandee.',
+        title: 'Synchronisation solde demandée',
+        message: response.message || 'Une synchronisation du solde carte a été demandée.',
       });
       refreshDriver();
     },
@@ -485,7 +492,7 @@ export function DriverDetailPage() {
         color: 'red',
         title: 'Action impossible',
         message:
-          error instanceof Error ? error.message : 'La synchronisation du solde a echoue.',
+          error instanceof Error ? error.message : 'La synchronisation du solde a échoué.',
       });
     },
   });
@@ -550,6 +557,7 @@ export function DriverDetailPage() {
   if (driverQuery.isLoading) {
     return (
       <Stack gap="lg">
+        <PageHeader title="Conducteur" back={{ to: '/drivers', label: 'Conducteurs' }} />
         <Text c="dimmed">Chargement du conducteur...</Text>
       </Stack>
     );
@@ -558,442 +566,319 @@ export function DriverDetailPage() {
   if (driverQuery.isError || !driver) {
     return (
       <Stack gap="lg">
-        <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate('/drivers')}>
-          Retour a la liste
-        </Button>
-        <Card withBorder radius="md" padding="lg">
-          <Text c="red">Impossible de charger le detail de ce conducteur.</Text>
-        </Card>
+        <PageHeader title="Conducteur" back={{ to: '/drivers', label: 'Conducteurs' }} />
+        <Alert color="red">Impossible de charger le détail de ce conducteur.</Alert>
       </Stack>
     );
   }
 
+  const driverStatus = driver.status ?? 'inactive';
+  const cashbackAvailable = detailedData?.cashbackAvailable ?? driver.cashbackAvailable;
+  const cashbackUsed = detailedData?.cashbackUsed ?? driver.cashbackUsed;
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate('/drivers')}>
-            Retour a la liste
-          </Button>
-          <Title order={2} mt="xs">
-            {buildDriverName(driver)}
-          </Title>
-          <Group gap="sm" mt="sm">
-            <Badge color={badgeColorByStatus[driver.status ?? 'inactive']} variant="light">
-              {driver.status ?? 'inactive'}
-            </Badge>
-            <Badge color={badgeColorByFuelCardStatus[currentFuelCardStatus]} variant="light">
-              Carte carburant {currentFuelCardStatus}
-            </Badge>
-          </Group>
-        </div>
-        <Group>
-          <Tooltip label="Modifier l'identite, le partenaire ou le statut du conducteur">
-            <Button
-              variant="default"
-              leftSection={<IconEdit size={16} />}
-              onClick={() => setIsEditModalOpen(true)}
-            >
+      <PageHeader
+        title={buildDriverName(driver)}
+        back={{ to: '/drivers', label: 'Conducteurs' }}
+        status={<StatusBadge tone={toneByStatus[driverStatus]}>{labelByStatus[driverStatus]}</StatusBadge>}
+        actions={
+          <>
+            <Button variant="default" visibleFrom="sm" leftSection={<IconEdit size={16} />} onClick={() => setIsEditModalOpen(true)}>
               Modifier
             </Button>
-          </Tooltip>
-          <Tooltip
-            label={
-              nextFuelCardStatus === 'active'
-                ? 'Activer la carte carburant de ce conducteur'
-                : 'Desactiver la carte carburant de ce conducteur'
-            }
-          >
             <Button
               variant="default"
-              color="gray"
-              leftSection={<IconCreditCard size={16} />}
-              onClick={() => setDetailAction({type: 'fuelCard', nextStatus: nextFuelCardStatus})}
-            >
-              Carte carburant
-            </Button>
-          </Tooltip>
-          <Tooltip label="Generer un nouveau code PIN a 4 chiffres">
-            <Button
-              variant="default"
-              color="orange"
+              visibleFrom="sm"
               leftSection={<IconKey size={16} />}
               onClick={() => setDetailAction({type: 'resetPin'})}
               loading={resetPinMutation.isPending}
               disabled={isWorking && !resetPinMutation.isPending}
             >
-              Reinitialiser PIN
+              Réinitialiser le PIN
             </Button>
-          </Tooltip>
-          {canSyncBalance ? (
-            <Tooltip label="Synchroniser le solde et les transactions de la carte carburant">
-              <Button
-                variant="default"
-                color="cyan"
-                leftSection={<IconRefresh size={16} />}
-                onClick={() => syncBalanceMutation.mutateAsync()}
-                loading={syncBalanceMutation.isPending}
-                disabled={isWorking && !syncBalanceMutation.isPending}
-              >
-                Sync solde
-              </Button>
-            </Tooltip>
-          ) : null}
-          {canRetryCreation ? (
-            <Tooltip label="Relancer la creation de la carte TotalEnergies pour ce conducteur">
-              <Button
-                variant="filled"
-                color="orange"
-                leftSection={<IconReload size={16} />}
-                onClick={() => retryCreationMutation.mutateAsync()}
-                loading={retryCreationMutation.isPending}
-                disabled={isWorking && !retryCreationMutation.isPending}
-              >
-                Relancer carte
-              </Button>
-            </Tooltip>
-          ) : canTriggerCreation ? (
-            <Tooltip label="Mettre en file la creation de la carte TotalEnergies">
-              <Button
-                variant="filled"
-                color="indigo"
-                leftSection={<IconCreditCard size={16} />}
-                onClick={() => triggerCreationMutation.mutateAsync()}
-                loading={triggerCreationMutation.isPending}
-                disabled={isWorking && !triggerCreationMutation.isPending}
-              >
-                Creer carte
-              </Button>
-            </Tooltip>
-          ) : null}
-          <Tooltip
-            label={
-              nextDriverStatus === 'suspended'
-                ? "Suspendre l'acces du conducteur"
-                : "Reactiver l'acces du conducteur"
-            }
-          >
             <Button
-              color={nextDriverStatus === 'suspended' ? 'orange' : 'green'}
-              leftSection={<IconUserOff size={16} />}
+              color={nextDriverStatus === 'suspended' ? 'red' : 'green'}
               onClick={() => setDetailAction({type: 'status', nextStatus: nextDriverStatus})}
             >
-              {nextDriverStatus === 'suspended' ? 'Suspendre' : 'Reactiver'}
+              {nextDriverStatus === 'suspended' ? 'Suspendre le conducteur' : 'Réactiver le conducteur'}
             </Button>
-          </Tooltip>
-          <Tooltip label="Supprimer le conducteur définitivement">
-            <Button
-              color="red"
-              variant="outline"
-              leftSection={<IconUserOff size={16} />}
-              onClick={() => setDetailAction({type: 'delete'})}
-            >
-              Supprimer
-            </Button>
-          </Tooltip>
-        </Group>
-      </Group>
+            <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ActionIcon variant="default" size="lg" aria-label="Autres actions">
+                  <IconDots size={16} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item hiddenFrom="sm" leftSection={<IconEdit size={15} />} onClick={() => setIsEditModalOpen(true)}>
+                  Modifier
+                </Menu.Item>
+                <Menu.Item hiddenFrom="sm" leftSection={<IconKey size={15} />} onClick={() => setDetailAction({type: 'resetPin'})}>
+                  Réinitialiser le PIN
+                </Menu.Item>
+                <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => setDetailAction({type: 'delete'})}>
+                  Supprimer le conducteur
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </>
+        }
+      />
 
-      <SimpleGrid cols={{base: 1, md: 4}} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Consommation
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(detailedData?.totalConsumption ?? driver.totalConsumption)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Litres
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {detailedData?.totalLiters ?? driver.totalLiters ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cashback disponible
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(detailedData?.cashbackAvailable ?? driver.cashbackAvailable)}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Cashback utilise
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {formatCurrency(detailedData?.cashbackUsed ?? driver.cashbackUsed)}
-          </Text>
-        </Card>
-      </SimpleGrid>
-
-      <SimpleGrid cols={{base: 1, lg: 2}} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Informations conducteur
-          </Title>
-          <Table>
-            <Table.Tbody>
-              <Table.Tr>
-                <Table.Th>Nom complet</Table.Th>
-                <Table.Td>{buildDriverName(driver)}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Reference</Table.Th>
-                <Table.Td>{driver.reference || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Telephone</Table.Th>
-                <Table.Td>{driver.phoneNumber || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Email</Table.Th>
-                <Table.Td>{driver.email || '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Genre</Table.Th>
-                <Table.Td>{GENDER_LABELS[driver.gender ?? ''] ?? '-'}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Agent de terrain</Table.Th>
-                <Table.Td>{buildAgentName(driver)}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Type de vehicule</Table.Th>
-                <Table.Td>{labelVehicleType(driver.vehicleType)}</Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Inscription</Table.Th>
-                <Table.Td>{formatDate(driver.createdAt)}</Table.Td>
-              </Table.Tr>
-            </Table.Tbody>
-          </Table>
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Carte carburant
-          </Title>
-          <Table>
-            <Table.Tbody>
-              <Table.Tr>
-                <Table.Th>Statut carte</Table.Th>
-                <Table.Td>
-                  <Badge color={badgeColorByFuelCardStatus[currentFuelCardStatus]} variant="light">
-                    {currentFuelCardStatus}
-                  </Badge>
-                </Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Creation TE</Table.Th>
-                <Table.Td>
-                  <Stack gap={4}>
-                    <Group gap={4} wrap="nowrap">
-                      <Badge
-                        color={badgeColorByFuelCardCreationStatus[currentCreationStatus]}
-                        variant="light"
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="lg">
+            <SectionCard
+              title={`Carte TotalEnergies ${driver.phoneNumber ?? ''}`.trim()}
+              description={`Carte ${currentFuelCardStatus === 'active' ? 'active' : 'inactive'}`}
+              action={
+                <Group gap="xs" justify="flex-end">
+                  <Button
+                    variant="default"
+                    leftSection={<IconCreditCard size={16} />}
+                    onClick={() => setDetailAction({type: 'fuelCard', nextStatus: nextFuelCardStatus})}
+                  >
+                    {nextFuelCardStatus === 'active' ? 'Activer la carte' : 'Désactiver la carte'}
+                  </Button>
+                  {canSyncBalance ? (
+                    <Tooltip label="Synchroniser le solde et les transactions de la carte">
+                      <Button
+                        variant="default"
+                        leftSection={<IconRefresh size={16} />}
+                        onClick={() => syncBalanceMutation.mutateAsync()}
+                        loading={syncBalanceMutation.isPending}
+                        disabled={isWorking && !syncBalanceMutation.isPending}
                       >
-                        {formatFuelCardCreationStatus(currentCreationStatus)}
-                      </Badge>
-                      {driver?.fuelCard?.attempts !== undefined && driver.fuelCard.attempts > 0 ? (
-                        <Text size="sm" c="dimmed">
-                          {driver.fuelCard.attempts} tentative(s)
-                        </Text>
-                      ) : null}
-                    </Group>
-                    {driver?.fuelCard?.lastAttemptAt ? (
-                      <Text size="xs" c="dimmed">
-                        Derniere tentative: {formatDate(driver.fuelCard.lastAttemptAt)}
-                      </Text>
-                    ) : null}
-                    {driver?.fuelCard?.lastError ? (
-                      <Tooltip label={driver.fuelCard.lastError}>
-                        <Text size="xs" c="red" lineClamp={2}>
-                          Erreur: {driver.fuelCard.lastError}
-                        </Text>
-                      </Tooltip>
-                    ) : null}
-                  </Stack>
-                </Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Numero de carte</Table.Th>
-                <Table.Td>
-                  <Text fw={700} ff="monospace">
-                    {driver?.phoneNumber || '-'}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-              {driver?.fuelCard?.externalReference ? (
-                <Table.Tr>
-                  <Table.Th>Reference TE</Table.Th>
-                  <Table.Td>{driver.fuelCard.externalReference}</Table.Td>
-                </Table.Tr>
-              ) : null}
-              <Table.Tr>
-                <Table.Th>Partenaire</Table.Th>
-                <Table.Td>
-                  {driver.company?.companyInfos?.name || driver.company?.reference || '-'}
-                </Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Cashback disponible</Table.Th>
-                <Table.Td>
-                  {formatCurrency(detailedData?.cashbackAvailable ?? driver.cashbackAvailable)}
-                </Table.Td>
-              </Table.Tr>
-              <Table.Tr>
-                <Table.Th>Cashback utilise</Table.Th>
-                <Table.Td>{formatCurrency(detailedData?.cashbackUsed ?? driver.cashbackUsed)}</Table.Td>
-              </Table.Tr>
-            </Table.Tbody>
-          </Table>
-        </Card>
-      </SimpleGrid>
+                        Synchroniser le solde
+                      </Button>
+                    </Tooltip>
+                  ) : null}
+                  {canRetryCreation ? (
+                    <Button
+                      color="orange"
+                      leftSection={<IconReload size={16} />}
+                      onClick={() => retryCreationMutation.mutateAsync()}
+                      loading={retryCreationMutation.isPending}
+                      disabled={isWorking && !retryCreationMutation.isPending}
+                    >
+                      Relancer la création
+                    </Button>
+                  ) : canTriggerCreation ? (
+                    <Button
+                      leftSection={<IconCreditCard size={16} />}
+                      onClick={() => triggerCreationMutation.mutateAsync()}
+                      loading={triggerCreationMutation.isPending}
+                      disabled={isWorking && !triggerCreationMutation.isPending}
+                    >
+                      Créer la carte
+                    </Button>
+                  ) : null}
+                </Group>
+              }
+            >
+              <Group grow align="flex-start" preventGrowOverflow={false} wrap="wrap">
+                <Figure label="Cashback disponible" value={formatXof(cashbackAvailable)} />
+                <Figure label="Cashback utilisé" value={formatXof(cashbackUsed)} />
+                <Figure label="Consommation" value={formatXof(detailedData?.totalConsumption ?? driver.totalConsumption)} />
+                <Figure label="Litres" value={`${formatNumber(detailedData?.totalLiters ?? driver.totalLiters ?? 0, 1)} L`} />
+              </Group>
 
-      <SimpleGrid cols={{base: 1, lg: 2}} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Agent de terrain
-          </Title>
-          {driver.agent ? (
-            <Table>
-              <Table.Tbody>
-                <Table.Tr>
-                  <Table.Th>Nom</Table.Th>
-                  <Table.Td>{buildAgentName(driver)}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Reference</Table.Th>
-                  <Table.Td>{driver.agent.reference || '-'}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Telephone</Table.Th>
-                  <Table.Td>{driver.agent.phoneNumber || '-'}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Email</Table.Th>
-                  <Table.Td>{driver.agent.email || '-'}</Table.Td>
-                </Table.Tr>
-                <Table.Tr>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Td>
-                    <Badge color={badgeColorByStatus[driver.agent.status ?? 'inactive']} variant="light">
-                      {driver.agent.status ?? 'inactive'}
+              <Stack gap="xs" mt="md" pt="md" style={{ borderTop: '1px solid var(--fm-border)' }}>
+                <InfoList
+                  rows={[
+                    {
+                      label: 'Création chez TotalEnergies',
+                      value: (
+                        <Group gap="xs" justify="flex-end">
+                          {driver.fuelCard?.attempts ? (
+                            <Text span size="xs" c="dimmed">
+                              {driver.fuelCard.attempts} tentative(s)
+                              {driver.fuelCard.lastAttemptAt ? ` · ${formatDate(driver.fuelCard.lastAttemptAt)}` : ''}
+                            </Text>
+                          ) : null}
+                          <StatusBadge tone={toneByCreationStatus[currentCreationStatus]}>
+                            {formatFuelCardCreationStatus(currentCreationStatus)}
+                          </StatusBadge>
+                        </Group>
+                      ),
+                    },
+                    ...(driver.fuelCard?.externalReference
+                      ? [{ label: 'Référence TotalEnergies', value: driver.fuelCard.externalReference }]
+                      : []),
+                  ]}
+                />
+                {driver.fuelCard?.lastError ? (
+                  <Alert color="red">{driver.fuelCard.lastError}</Alert>
+                ) : null}
+              </Stack>
+            </SectionCard>
+
+            <Card padding={0}>
+              <Tabs defaultValue="pleins">
+                <Tabs.List px="md" pt="xs">
+                  <Tabs.Tab value="pleins">Historique des pleins ({fuelHistory.length})</Tabs.Tab>
+                </Tabs.List>
+                <Tabs.Panel value="pleins">
+                  {fuelHistory.length > 0 ? (
+                    <Table.ScrollContainer minWidth={560}>
+                      <Table horizontalSpacing="xs">
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th>Date</Table.Th>
+                            <Table.Th>Station</Table.Th>
+                            <Table.Th ta="right">Litres</Table.Th>
+                            <Table.Th ta="right">Montant</Table.Th>
+                            <Table.Th>Paiement</Table.Th>
+                            <Table.Th>Statut</Table.Th>
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {fuelHistory.map((purchase) => (
+                            <Table.Tr key={purchase._id || `${purchase.station}-${purchase.createdAt}`}>
+                              <Table.Td>{formatDate(purchase.createdAt)}</Table.Td>
+                              <Table.Td>
+                                <Text fw={500} size="md">
+                                  {purchase.station || '—'}
+                                </Text>
+                                <Text size="xs" c="dimmed">
+                                  {[purchase.product, purchase.source].filter(Boolean).join(' · ')}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td ta="right">{formatNumber(purchase.liters ?? 0, 1)} L</Table.Td>
+                              <Table.Td ta="right" fw={600}>
+                                {formatXof(purchase.totalAmount)}
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="sm">{formatPaymentMethod(purchase.paymentMethod)}</Text>
+                                {purchase.rechargedBy ? (
+                                  <Text size="xs" c="dimmed">
+                                    Rechargé par {purchase.rechargedBy === 'driver' ? 'le conducteur' : 'le partenaire'}
+                                  </Text>
+                                ) : null}
+                              </Table.Td>
+                              <Table.Td>
+                                {purchase.status ? (
+                                  <StatusBadge tone={toneByPurchaseStatus[purchase.status]}>
+                                    {formatPurchaseStatus(purchase.status)}
+                                  </StatusBadge>
+                                ) : (
+                                  '—'
+                                )}
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  ) : (
+                    <Text c="dimmed" p="xl" ta="center">
+                      Aucun achat carburant n’a encore été remonté pour ce conducteur.
+                    </Text>
+                  )}
+                </Tabs.Panel>
+              </Tabs>
+            </Card>
+          </Stack>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="lg">
+            <SectionCard title="Identité et rattachements">
+              <InfoList
+                rows={[
+                  { label: 'Référence', value: driver.reference || '—' },
+                  { label: 'Téléphone', value: driver.phoneNumber || '—' },
+                  { label: 'Email', value: driver.email || '—' },
+                  { label: 'Genre', value: GENDER_LABELS[driver.gender ?? ''] ?? '—' },
+                  {
+                    label: 'Partenaire flotte',
+                    value: driver.company?._id ? (
+                      <Anchor component={Link} to={`/partners/${driver.company._id}`} size="sm">
+                        {driver.company.companyInfos?.name || driver.company.reference || '—'}
+                      </Anchor>
+                    ) : (
+                      driver.company?.companyInfos?.name || driver.company?.reference || '—'
+                    ),
+                  },
+                  { label: 'Type de véhicule', value: labelVehicleType(driver.vehicleType) },
+                  { label: 'Inscription', value: formatDate(driver.createdAt) },
+                ]}
+              />
+            </SectionCard>
+
+            <SectionCard title="Agent de terrain">
+              {driver.agent ? (
+                <InfoList
+                  rows={[
+                    { label: 'Nom', value: buildAgentName(driver) },
+                    { label: 'Référence', value: driver.agent.reference || '—' },
+                    { label: 'Téléphone', value: driver.agent.phoneNumber || '—' },
+                    { label: 'Email', value: driver.agent.email || '—' },
+                    {
+                      label: 'Statut',
+                      value: (
+                        <StatusBadge tone={toneByStatus[driver.agent.status ?? 'inactive']}>
+                          {labelByStatus[driver.agent.status ?? 'inactive']}
+                        </StatusBadge>
+                      ),
+                    },
+                  ]}
+                />
+              ) : (
+                <Text c="dimmed">Aucun agent n’est rattaché à ce conducteur.</Text>
+              )}
+            </SectionCard>
+
+            <SectionCard title="Véhicules liés">
+              {relatedVehicles.length > 0 ? (
+                <Stack gap="sm">
+                  {relatedVehicles.map((vehicle) => {
+                    const name =
+                      [vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') ||
+                      vehicle.reference ||
+                      'Véhicule';
+                    return (
+                      <div key={vehicle._id || vehicle.reference} className="fm-well">
+                        {vehicle._id ? (
+                          <Anchor component={Link} to={`/vehicles/${vehicle._id}`} fw={600} size="sm">
+                            {name} · {vehicle.licensePlate || '—'}
+                          </Anchor>
+                        ) : (
+                          <Text fw={600}>
+                            {name} · {vehicle.licensePlate || '—'}
+                          </Text>
+                        )}
+                        <Text size="xs" c="dimmed">
+                          {formatVehicleStatus(vehicle.status)} · {formatFuelType(vehicle.fuelType)} ·{' '}
+                          {formatNumber(vehicle.mileage ?? 0)} km
+                        </Text>
+                      </div>
+                    );
+                  })}
+                </Stack>
+              ) : (
+                <Text c="dimmed">
+                  Aucun véhicule lié. L’historique des changements de véhicule n’est pas encore conservé.
+                </Text>
+              )}
+            </SectionCard>
+
+            <SectionCard title="Produits assignés">
+              {assignedProducts.length > 0 ? (
+                <Group gap="xs">
+                  {assignedProducts.map((product) => (
+                    <Badge key={product._id || product.name} color="gray">
+                      {product.name || 'Produit'}
                     </Badge>
-                  </Table.Td>
-                </Table.Tr>
-              </Table.Tbody>
-            </Table>
-          ) : (
-            <Text c="dimmed">Aucun agent n est actuellement rattache a ce conducteur.</Text>
-          )}
-        </Card>
-
-        <Card withBorder radius="md" padding="lg">
-          <Title order={4} mb="md">
-            Vehicules lies
-          </Title>
-          {relatedVehicles.length > 0 ? (
-            <Table.ScrollContainer minWidth={560}>
-              <Table striped highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Reference</Table.Th>
-                    <Table.Th>Vehicule</Table.Th>
-                    <Table.Th>Immatriculation</Table.Th>
-                    <Table.Th>Carburant</Table.Th>
-                    <Table.Th>Statut</Table.Th>
-                    <Table.Th>Kilometrage</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {relatedVehicles.map((vehicle) => (
-                    <Table.Tr key={vehicle._id || vehicle.reference}>
-                      <Table.Td>{vehicle.reference || '-'}</Table.Td>
-                      <Table.Td>
-                        {[vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ') || '-'}
-                      </Table.Td>
-                      <Table.Td>{vehicle.licensePlate || '-'}</Table.Td>
-                      <Table.Td>{formatFuelType(vehicle.fuelType)}</Table.Td>
-                      <Table.Td>{formatVehicleStatus(vehicle.status)}</Table.Td>
-                      <Table.Td>{vehicle.mileage ?? 0}</Table.Td>
-                    </Table.Tr>
                   ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-          ) : (
-            <Stack gap="xs">
-              <Text c="dimmed">Aucun vehicule n est actuellement lie a ce conducteur.</Text>
-              <Text size="sm" c="dimmed">
-                L application ne conserve pas encore un historique complet des changements de vehicule.
-              </Text>
-            </Stack>
-          )}
-        </Card>
-      </SimpleGrid>
-
-      <Card withBorder radius="md" padding="lg">
-        <Title order={4} mb="md">
-          Historique carburant
-        </Title>
-        {fuelHistory.length > 0 ? (
-          <Table.ScrollContainer minWidth={840}>
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Date</Table.Th>
-                  <Table.Th>Station</Table.Th>
-                  <Table.Th>Produit</Table.Th>
-                  <Table.Th>Litres</Table.Th>
-                  <Table.Th>Montant</Table.Th>
-                  <Table.Th>Statut</Table.Th>
-                  <Table.Th>Paiement</Table.Th>
-                  <Table.Th>Source</Table.Th>
-                  <Table.Th>Recharge par</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {fuelHistory.map((purchase) => (
-                  <Table.Tr key={purchase._id || `${purchase.station}-${purchase.createdAt}`}>
-                    <Table.Td>{formatDate(purchase.createdAt)}</Table.Td>
-                    <Table.Td>{purchase.station || '-'}</Table.Td>
-                    <Table.Td>{purchase.product || '-'}</Table.Td>
-                    <Table.Td>{purchase.liters ?? 0}</Table.Td>
-                    <Table.Td>{formatCurrency(purchase.totalAmount)}</Table.Td>
-                    <Table.Td>{formatPurchaseStatus(purchase.status)}</Table.Td>
-                    <Table.Td>{formatPaymentMethod(purchase.paymentMethod)}</Table.Td>
-                    <Table.Td>{purchase.source || '-'}</Table.Td>
-                    <Table.Td>{purchase.rechargedBy || '-'}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        ) : (
-          <Text c="dimmed">Aucun achat carburant n a encore ete remonte pour ce conducteur.</Text>
-        )}
-      </Card>
-
-      <Card withBorder radius="md" padding="lg">
-        <Title order={4} mb="md">
-          Produits assignes
-        </Title>
-        {assignedProducts.length > 0 ? (
-          <Group gap="sm">
-            {assignedProducts.map((product) => (
-              <Badge key={product._id || product.name} variant="outline">
-                {product.name || 'Produit'}
-              </Badge>
-            ))}
-          </Group>
-        ) : (
-          <Text c="dimmed">Aucun produit assigne a ce conducteur.</Text>
-        )}
-      </Card>
+                </Group>
+              ) : (
+                <Text c="dimmed">Aucun produit assigné à ce conducteur.</Text>
+              )}
+            </SectionCard>
+          </Stack>
+        </Grid.Col>
+      </Grid>
 
       <DriverFormModal
         opened={isEditModalOpen}
@@ -1007,24 +892,31 @@ export function DriverDetailPage() {
         }}
       />
 
-      <Modal
+      <ConfirmModal
         opened={Boolean(detailAction)}
-        onClose={() => setDetailAction(null)}
         title={actionCopy.title}
-        centered
-      >
-        <Stack>
-          <Text>{actionCopy.body}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setDetailAction(null)}>
-              Annuler
-            </Button>
-            <Button color="dark" onClick={handleConfirmAction} loading={isWorking}>
-              {actionCopy.confirmLabel}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        body={actionCopy.body}
+        details={[{ label: 'Conducteur', value: buildDriverName(driver) }]}
+        confirmLabel={actionCopy.confirmLabel}
+        danger={
+          detailAction?.type === 'delete' ||
+          (detailAction?.type === 'status' && detailAction.nextStatus === 'suspended')
+        }
+        loading={isWorking}
+        onConfirm={handleConfirmAction}
+        onClose={() => setDetailAction(null)}
+      />
     </Stack>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ minWidth: 140 }}>
+      <Text size="xs" c="var(--fm-text-caption)">
+        {label}
+      </Text>
+      <Text className="fm-kpi-value">{value}</Text>
+    </div>
   );
 }

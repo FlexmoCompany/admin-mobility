@@ -2,24 +2,37 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Alert,
-  Badge,
   Button,
-  Card,
+  Grid,
   Group,
   PasswordInput,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertCircle, IconDeviceFloppy, IconKey } from '@tabler/icons-react';
+
+import { StatusBadge } from '@/shared/ui/badges';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
 
 import { checkAdminSession } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 
 import { updateAdmin, updateAdminPassword } from '../api/admins-api';
+
+const ROLE_LABELS: Record<string, string> = {
+  superadmin: 'Superadmin',
+  admin: 'Admin',
+  developer: 'Développeur',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  active: 'Actif',
+  inactive: 'Inactif',
+  suspended: 'Suspendu',
+};
 
 export function MyAccountPage() {
   const admin = useAuthStore((state) => state.admin);
@@ -63,7 +76,7 @@ export function MyAccountPage() {
       });
 
       if (!response.success || !response.admin) {
-        throw new Error(response.message || 'Mise a jour du profil impossible.');
+        throw new Error(response.message || 'Mise à jour du profil impossible.');
       }
 
       return response.admin;
@@ -72,15 +85,15 @@ export function MyAccountPage() {
       updateSessionAdmin(updatedAdmin);
       notifications.show({
         color: 'green',
-        title: 'Profil mis a jour',
-        message: 'Vos informations personnelles ont ete enregistrees.',
+        title: 'Profil mis à jour',
+        message: 'Vos informations personnelles ont été enregistrées.',
       });
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Echec de mise a jour',
-        message: error instanceof Error ? error.message : 'Le profil n a pas pu etre mis a jour.',
+        title: 'Échec de mise à jour',
+        message: error instanceof Error ? error.message : 'Le profil n’a pas pu être mis à jour.',
       });
     },
   });
@@ -104,18 +117,18 @@ export function MyAccountPage() {
       setConfirmPassword('');
       notifications.show({
         color: 'green',
-        title: 'Mot de passe mis a jour',
-        message: 'Votre mot de passe a bien ete change.',
+        title: 'Mot de passe mis à jour',
+        message: 'Votre mot de passe a bien été changé.',
       });
     },
     onError: (error) => {
       notifications.show({
         color: 'red',
-        title: 'Echec de mise a jour',
+        title: 'Échec de mise à jour',
         message:
           error instanceof Error
             ? error.message
-            : 'Le mot de passe n a pas pu etre modifie.',
+            : 'Le mot de passe n’a pas pu être modifié.',
       });
     },
   });
@@ -124,130 +137,124 @@ export function MyAccountPage() {
   const passwordMismatch =
     Boolean(newPassword || confirmPassword) && newPassword !== confirmPassword;
 
+  const status = currentAdmin?.status;
+
   return (
     <Stack gap="lg">
-      <div>
-        <Text size="xs" fw={800} tt="uppercase" c="dimmed">
-          Session admin
-        </Text>
-        <Title order={2}>Mon compte</Title>
-        <Text c="dimmed" mt="sm">
-          Modifiez vos informations personnelles et gerez votre securite sans toucher au role ni au statut du compte.
-        </Text>
-      </div>
+      <PageHeader title="Mon compte" context="Session admin" />
 
-      <SimpleGrid cols={{ base: 1, md: 3 }}>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Role
-          </Text>
-          <Text fw={700} mt={4}>
-            {currentAdmin?.role ?? 'admin'}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Statut
-          </Text>
-          <Badge mt={8} color={currentAdmin?.status === 'active' ? 'green' : 'gray'}>
-            {currentAdmin?.status ?? 'inconnu'}
-          </Badge>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Verification
-          </Text>
-          <Badge mt={8} color={currentAdmin?.verified ? 'green' : 'yellow'}>
-            {currentAdmin?.verified ? 'Verifie' : 'En attente'}
-          </Badge>
-        </Card>
-      </SimpleGrid>
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="lg">
+            <SectionCard
+              title="Informations personnelles"
+              description="Champs modifiables pour votre propre compte admin."
+            >
+              <Stack>
+                <TextInput
+                  label="Nom complet"
+                  value={fullname}
+                  onChange={(event) => setFullname(event.currentTarget.value)}
+                />
+                <TextInput
+                  label="Email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.currentTarget.value)}
+                />
+                <TextInput
+                  label="Téléphone"
+                  value={phoneNumber}
+                  onChange={(event) => setPhoneNumber(event.currentTarget.value)}
+                />
+                <Group justify="flex-end">
+                  <Button
+                    leftSection={<IconDeviceFloppy size={16} />}
+                    onClick={() => profileMutation.mutate()}
+                    loading={profileMutation.isPending || profileQuery.isLoading}
+                    disabled={!admin?._id || !fullname.trim() || !email.trim() || !phoneNumber.trim()}
+                  >
+                    Enregistrer les informations
+                  </Button>
+                </Group>
+              </Stack>
+            </SectionCard>
 
-      <SimpleGrid cols={{ base: 1, xl: 2 }} spacing="lg">
-        <Card withBorder radius="md" padding="lg">
-          <Stack>
-            <div>
-              <Title order={4}>Informations personnelles</Title>
-              <Text size="sm" c="dimmed" mt={4}>
-                Champs modifiables pour votre propre compte admin.
-              </Text>
-            </div>
-            <TextInput
-              label="Nom complet"
-              value={fullname}
-              onChange={(event) => setFullname(event.currentTarget.value)}
-            />
-            <TextInput
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-            />
-            <TextInput
-              label="Telephone"
-              value={phoneNumber}
-              onChange={(event) => setPhoneNumber(event.currentTarget.value)}
-            />
-            <Group justify="flex-end">
-              <Button
-                leftSection={<IconDeviceFloppy size={16} />}
-                onClick={() => profileMutation.mutate()}
-                loading={profileMutation.isPending || profileQuery.isLoading}
-                disabled={!admin?._id || !fullname.trim() || !email.trim() || !phoneNumber.trim()}
-              >
-                Enregistrer les informations
-              </Button>
-            </Group>
+            <SectionCard
+              title="Changer le mot de passe"
+              description="Cette action reste séparée du flux “mot de passe oublié”."
+            >
+              <Stack>
+                {passwordMismatch ? (
+                  <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light">
+                    La confirmation doit correspondre au nouveau mot de passe.
+                  </Alert>
+                ) : null}
+                <PasswordInput
+                  label="Mot de passe actuel"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.currentTarget.value)}
+                />
+                <PasswordInput
+                  label="Nouveau mot de passe"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.currentTarget.value)}
+                />
+                <PasswordInput
+                  label="Confirmer le nouveau mot de passe"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+                />
+                <Group justify="flex-end">
+                  <Button
+                    leftSection={<IconKey size={16} />}
+                    onClick={() => passwordMutation.mutate()}
+                    loading={passwordMutation.isPending}
+                    disabled={
+                      !admin?._id ||
+                      !currentPassword ||
+                      !newPassword ||
+                      !confirmPassword ||
+                      passwordMismatch
+                    }
+                  >
+                    Changer le mot de passe
+                  </Button>
+                </Group>
+              </Stack>
+            </SectionCard>
           </Stack>
-        </Card>
+        </Grid.Col>
 
-        <Card withBorder radius="md" padding="lg">
-          <Stack>
-            <div>
-              <Title order={4}>Changer le mot de passe</Title>
-              <Text size="sm" c="dimmed" mt={4}>
-                Cette action reste separee du flux “mot de passe oublie”.
-              </Text>
-            </div>
-            {passwordMismatch ? (
-              <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light">
-                La confirmation doit correspondre au nouveau mot de passe.
-              </Alert>
-            ) : null}
-            <PasswordInput
-              label="Mot de passe actuel"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.currentTarget.value)}
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <SectionCard title="Compte">
+            <InfoList
+              rows={[
+                { label: 'Rôle', value: ROLE_LABELS[currentAdmin?.role ?? 'admin'] ?? currentAdmin?.role },
+                {
+                  label: 'Statut',
+                  value: (
+                    <StatusBadge tone={status === 'active' ? 'success' : status === 'suspended' ? 'error' : 'neutral'}>
+                      {status ? STATUS_LABELS[status] ?? status : 'Inconnu'}
+                    </StatusBadge>
+                  ),
+                },
+                {
+                  label: 'Vérification',
+                  value: (
+                    <StatusBadge tone={currentAdmin?.verified ? 'success' : 'warning'}>
+                      {currentAdmin?.verified ? 'Vérifié' : 'En attente'}
+                    </StatusBadge>
+                  ),
+                },
+              ]}
             />
-            <PasswordInput
-              label="Nouveau mot de passe"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.currentTarget.value)}
-            />
-            <PasswordInput
-              label="Confirmer le nouveau mot de passe"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.currentTarget.value)}
-            />
-            <Group justify="flex-end">
-              <Button
-                leftSection={<IconKey size={16} />}
-                onClick={() => passwordMutation.mutate()}
-                loading={passwordMutation.isPending}
-                disabled={
-                  !admin?._id ||
-                  !currentPassword ||
-                  !newPassword ||
-                  !confirmPassword ||
-                  passwordMismatch
-                }
-              >
-                Changer le mot de passe
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
-      </SimpleGrid>
+            <Text size="sm" c="dimmed" mt="md">
+              Modifiez vos informations personnelles et gérez votre sécurité sans toucher au rôle ni au statut du compte.
+            </Text>
+          </SectionCard>
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }

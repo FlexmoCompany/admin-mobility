@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  Badge,
-  Button,
-  Card,
-  Group,
-  Image,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Button, Card, Grid, Image, Loader, Center, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+
+import { formatDate, formatNumber } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
+import { PageHeader } from '@/shared/ui/page-header';
+import { InfoList, SectionCard } from '@/shared/ui/section-card';
+import { TableCard } from '@/shared/ui/table-card';
 
 import type { Campaign, CampaignFormValues } from '../types';
 import {
@@ -33,6 +29,7 @@ import {
 } from '../api';
 import { campaignCoverSrc } from '../cover';
 import { CampaignFormModal } from './campaign-form-modal';
+import { CampaignStatusBadge } from './campaigns-page';
 
 export function CampaignDetailPage() {
   const { campaignId = '' } = useParams();
@@ -62,17 +59,31 @@ export function CampaignDetailPage() {
     [campaign]
   );
 
+  const back = { to: '/campaigns', label: 'Campagnes' };
+
   if (loading) {
-    return <Text c="dimmed">Chargement…</Text>;
+    return (
+      <Stack>
+        <PageHeader title="Campagne" superadmin back={back} />
+        <Center p="xl">
+          <Loader size="sm" />
+        </Center>
+      </Stack>
+    );
   }
 
   if (!campaign) {
     return (
       <Stack>
-        <Text>Campagne introuvable.</Text>
-        <Button component={Link} to="/campaigns" variant="light">
-          Retour
-        </Button>
+        <PageHeader title="Campagne" superadmin back={back} />
+        <Card>
+          <Stack align="flex-start">
+            <Text>Campagne introuvable.</Text>
+            <Button component={Link} to="/campaigns" variant="light">
+              Retour
+            </Button>
+          </Stack>
+        </Card>
       </Stack>
     );
   }
@@ -156,235 +167,215 @@ export function CampaignDetailPage() {
         enrolledAt: p.enrolledAt,
       }));
 
+  const canPublish = campaign.status === 'draft' || campaign.status === 'scheduled';
+  const canClose = campaign.status === 'active';
+  const canDraw = campaign.status === 'closed';
+  const canAnnounce = campaign.status === 'drawn' && !campaign.winnersPublished;
+
+  const summaryRows = [
+    { label: 'Catégorie', value: KIND_LABEL[campaign.kind] },
+    { label: 'Comment on gagne', value: MECHANIC_LABEL[mechanic] },
+    { label: 'Début', value: formatDate(campaign.startsAt) },
+    { label: 'Fin', value: formatDate(campaign.endsAt) },
+    {
+      label: 'Inscrits',
+      value: `${formatNumber(campaign.entriesCount)}${
+        campaign.maxEntries ? ` / ${formatNumber(campaign.maxEntries)}` : ''
+      }`,
+    },
+    { label: 'Public concerné', value: campaign.coverage },
+    {
+      label: mechanic === 'incentive' ? 'Récompense' : 'Lots',
+      value:
+        mechanic === 'incentive'
+          ? campaign.incentive?.rewardLabel || '—'
+          : formatNumber(campaign.prizes.length),
+    },
+    ...(mechanic === 'ranking' && campaign.scoreMetric
+      ? [{ label: 'On compte', value: METRIC_LABEL[campaign.scoreMetric] }]
+      : []),
+    ...(mechanic === 'incentive' && campaign.incentive
+      ? [
+          { label: 'Versement', value: PAYOUT_LABEL[campaign.incentive.payoutMode] },
+          { label: 'On compte', value: METRIC_LABEL[campaign.incentive.metric] },
+          ...(campaign.incentive.payoutMode === 'once_threshold'
+            ? [{ label: 'Objectif', value: formatNumber(campaign.incentive.threshold, 2) }]
+            : []),
+        ]
+      : []),
+  ];
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between">
-        <div>
-          <Button component={Link} to="/campaigns" variant="subtle" size="compact-sm" mb={4}>
-            ← Campagnes
-          </Button>
-          <Title order={2}>{campaign.title}</Title>
-          <Group gap="xs" mt={4}>
-            <Badge>{KIND_LABEL[campaign.kind]}</Badge>
-            <Badge color="blue">{MECHANIC_LABEL[mechanic]}</Badge>
-            <Badge color="gray">{STATUS_LABEL[campaign.status]}</Badge>
+      <PageHeader
+        title={campaign.title}
+        superadmin
+        back={back}
+        status={
+          <>
+            <CampaignStatusBadge status={campaign.status} />
             {campaign.winnersPublished ? (
-              <Badge color="green">Gagnants publiés</Badge>
+              <StatusBadge tone="success">Gagnants publiés</StatusBadge>
             ) : null}
-          </Group>
-        </div>
-        <Group>
+          </>
+        }
+        actions={
           <Button variant="default" onClick={() => setEditOpen(true)}>
             Modifier
           </Button>
-          <Button
-            variant="light"
-            disabled={campaign.status !== 'draft' && campaign.status !== 'scheduled'}
-            onClick={() => void setStatus('active')}
-          >
-            Publier
-          </Button>
-          <Button
-            variant="light"
-            color="orange"
-            disabled={campaign.status !== 'active'}
-            onClick={() => void setStatus('closed')}
-          >
-            Clôturer
-          </Button>
-          {mechanic === 'lottery' ? (
-            <Button
-              variant="light"
-              color="violet"
-              loading={busy}
-              disabled={campaign.status !== 'closed'}
-              onClick={() =>
-                void runAction('Tirage au sort', () => drawCampaign(campaign.id))
-              }
-            >
-              Lancer le tirage
-            </Button>
-          ) : null}
-          {mechanic === 'ranking' ? (
-            <Button
-              variant="light"
-              color="violet"
-              loading={busy}
-              disabled={campaign.status !== 'closed'}
-              onClick={() =>
-                void runAction('Classement figé', () => finalizeRanking(campaign.id))
-              }
-            >
-              Figer le classement
-            </Button>
-          ) : null}
-          {mechanic === 'lottery' || mechanic === 'ranking' ? (
-            <Button
-              loading={busy}
-              disabled={campaign.status !== 'drawn' || campaign.winnersPublished}
-              onClick={() =>
-                void runAction('Gagnants publiés', () => publishWinners(campaign.id))
-              }
-            >
-              Annoncer les gagnants
-            </Button>
-          ) : null}
-        </Group>
-      </Group>
-
-      <Image
-        src={campaignCoverSrc(campaign)}
-        alt={campaign.title}
-        h={180}
-        radius="md"
-        fit="cover"
+        }
       />
 
-      <Group grow align="stretch">
-        <Card withBorder>
-          <Text size="sm" c="dimmed">
-            Inscrits
-          </Text>
-          <Title order={3}>
-            {campaign.entriesCount}
-            {campaign.maxEntries ? ` / ${campaign.maxEntries}` : ''}
-          </Title>
-        </Card>
-        <Card withBorder>
-          <Text size="sm" c="dimmed">
-            Couverture
-          </Text>
-          <Title order={3}>{campaign.coverage}</Title>
-        </Card>
-        <Card withBorder>
-          <Text size="sm" c="dimmed">
-            {mechanic === 'incentive' ? 'Récompense' : 'Lots'}
-          </Text>
-          <Title order={3}>
-            {mechanic === 'incentive'
-              ? campaign.incentive?.rewardLabel || '—'
-              : campaign.prizes.length}
-          </Title>
-        </Card>
-      </Group>
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="lg">
+            <Image src={campaignCoverSrc(campaign)} alt={campaign.title} h={180} radius="lg" fit="cover" />
 
-      {mechanic === 'ranking' && campaign.scoreMetric ? (
-        <Text size="sm">
-          On compte : <b>{METRIC_LABEL[campaign.scoreMetric]}</b>
-        </Text>
-      ) : null}
-      {mechanic === 'incentive' && campaign.incentive ? (
-        <Text size="sm">
-          {PAYOUT_LABEL[campaign.incentive.payoutMode]} ·{' '}
-          {METRIC_LABEL[campaign.incentive.metric]}
-          {campaign.incentive.payoutMode === 'once_threshold'
-            ? ` · objectif ${campaign.incentive.threshold}`
-            : ''}
-        </Text>
-      ) : null}
-
-      <Card withBorder>
-        <Title order={4} mb="sm">
-          Critères actifs
-        </Title>
-        {enabledCriteria.map((c) => (
-          <Text key={c.key} size="sm">
-            · {c.label}
-            {c.value != null ? ` : ${c.value}` : ''}
-          </Text>
-        ))}
-        <Text size="sm" mt="md" c="dimmed">
-          {campaign.rules}
-        </Text>
-      </Card>
-
-      {mechanic !== 'incentive' ? (
-        <div>
-          <Title order={4} mb="sm">
-            Lots
-          </Title>
-          <Table striped withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Image</Table.Th>
-                <Table.Th>Libellé</Table.Th>
-                <Table.Th>Type</Table.Th>
-                <Table.Th>Rôle</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {campaign.prizes.map((prize) => (
-                <Table.Tr key={prize.id}>
-                  <Table.Td>
-                    {prize.imageUrl ? (
-                      <Image
-                        src={prize.imageUrl}
-                        alt={prize.label}
-                        w={48}
-                        h={48}
-                        radius="sm"
-                        fit="cover"
-                      />
-                    ) : (
-                      <Text size="xs" c="dimmed">
-                        —
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>{prize.label}</Table.Td>
-                  <Table.Td>{PRIZE_KIND_LABEL[prize.kind]}</Table.Td>
-                  <Table.Td>{PRIZE_ROLE_LABEL[prize.role]}</Table.Td>
-                </Table.Tr>
+            <SectionCard title="Critères actifs">
+              {enabledCriteria.map((c) => (
+                <Text key={c.key} size="sm">
+                  · {c.label}
+                  {c.value != null ? ` : ${c.value}` : ''}
+                </Text>
               ))}
-            </Table.Tbody>
-          </Table>
-        </div>
-      ) : null}
+              <Text size="sm" mt="md" c="dimmed">
+                {campaign.rules}
+              </Text>
+            </SectionCard>
 
-      <div>
-        <Title order={4} mb="sm">
-          {mechanic === 'ranking' ? 'Classement' : 'Participants'} ({board.length})
-        </Title>
-        <Table striped withTableBorder>
-          <Table.Thead>
-            <Table.Tr>
-              {mechanic === 'ranking' ? <Table.Th>#</Table.Th> : null}
-              <Table.Th>Chauffeur</Table.Th>
-              <Table.Th>Téléphone</Table.Th>
-              {mechanic === 'ranking' ? <Table.Th>Score</Table.Th> : null}
-              <Table.Th>Inscrit le</Table.Th>
-              <Table.Th>Résultat</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {board.map((p) => (
-              <Table.Tr key={p.enrollmentId}>
-                {mechanic === 'ranking' ? <Table.Td>{p.position}</Table.Td> : null}
-                <Table.Td>{p.driverName}</Table.Td>
-                <Table.Td>{p.phone}</Table.Td>
-                {mechanic === 'ranking' ? <Table.Td>{p.score}</Table.Td> : null}
-                <Table.Td>
-                  {p.enrolledAt
-                    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(
-                        new Date(p.enrolledAt)
-                      )
-                    : '—'}
-                </Table.Td>
-                <Table.Td>
-                  {p.isWinner || p.rank ? (
-                    <Badge color="green">
-                      {p.rank ? `#${p.rank} · ` : ''}
-                      {p.prizeLabel || 'Gagnant'}
-                    </Badge>
-                  ) : (
-                    '—'
-                  )}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </div>
+            {mechanic !== 'incentive' ? (
+              <TableCard title="Lots" minWidth={480} empty={campaign.prizes.length === 0} emptyMessage="Aucun lot.">
+                <Table>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Image</Table.Th>
+                      <Table.Th>Libellé</Table.Th>
+                      <Table.Th>Type</Table.Th>
+                      <Table.Th>Rôle</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {campaign.prizes.map((prize) => (
+                      <Table.Tr key={prize.id}>
+                        <Table.Td>
+                          {prize.imageUrl ? (
+                            <Image src={prize.imageUrl} alt={prize.label} w={48} h={48} radius="sm" fit="cover" />
+                          ) : (
+                            <Text size="xs" c="dimmed">
+                              —
+                            </Text>
+                          )}
+                        </Table.Td>
+                        <Table.Td>{prize.label}</Table.Td>
+                        <Table.Td>{PRIZE_KIND_LABEL[prize.kind]}</Table.Td>
+                        <Table.Td>{PRIZE_ROLE_LABEL[prize.role]}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </TableCard>
+            ) : null}
+
+            <TableCard
+              title={`${mechanic === 'ranking' ? 'Classement' : 'Participants'} (${formatNumber(board.length)})`}
+              minWidth={600}
+              empty={board.length === 0}
+              emptyMessage="Aucun participant."
+            >
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    {mechanic === 'ranking' ? <Table.Th ta="right">#</Table.Th> : null}
+                    <Table.Th>Chauffeur</Table.Th>
+                    <Table.Th>Téléphone</Table.Th>
+                    {mechanic === 'ranking' ? <Table.Th ta="right">Score</Table.Th> : null}
+                    <Table.Th>Inscrit le</Table.Th>
+                    <Table.Th>Résultat</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {board.map((p) => (
+                    <Table.Tr key={p.enrollmentId}>
+                      {mechanic === 'ranking' ? <Table.Td ta="right">{p.position}</Table.Td> : null}
+                      <Table.Td>{p.driverName}</Table.Td>
+                      <Table.Td className="tabular">{p.phone}</Table.Td>
+                      {mechanic === 'ranking' ? <Table.Td ta="right">{formatNumber(p.score, 2)}</Table.Td> : null}
+                      <Table.Td className="tabular">{formatDate(p.enrolledAt)}</Table.Td>
+                      <Table.Td>
+                        {p.isWinner || p.rank ? (
+                          <StatusBadge tone="success">
+                            {p.rank ? `#${p.rank} · ` : ''}
+                            {p.prizeLabel || 'Gagnant'}
+                          </StatusBadge>
+                        ) : (
+                          '—'
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableCard>
+          </Stack>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="lg">
+            <SectionCard title="Actions">
+              <Stack gap="xs">
+                <Button
+                  variant={canPublish ? 'filled' : 'default'}
+                  disabled={!canPublish}
+                  onClick={() => void setStatus('active')}
+                >
+                  Publier
+                </Button>
+                <Button
+                  variant={canClose ? 'filled' : 'default'}
+                  disabled={!canClose}
+                  onClick={() => void setStatus('closed')}
+                >
+                  Clôturer
+                </Button>
+                {mechanic === 'lottery' ? (
+                  <Button
+                    variant={canDraw ? 'filled' : 'default'}
+                    loading={busy}
+                    disabled={!canDraw}
+                    onClick={() => void runAction('Tirage au sort', () => drawCampaign(campaign.id))}
+                  >
+                    Lancer le tirage
+                  </Button>
+                ) : null}
+                {mechanic === 'ranking' ? (
+                  <Button
+                    variant={canDraw ? 'filled' : 'default'}
+                    loading={busy}
+                    disabled={!canDraw}
+                    onClick={() => void runAction('Classement figé', () => finalizeRanking(campaign.id))}
+                  >
+                    Figer le classement
+                  </Button>
+                ) : null}
+                {mechanic === 'lottery' || mechanic === 'ranking' ? (
+                  <Button
+                    variant={canAnnounce ? 'filled' : 'default'}
+                    loading={busy}
+                    disabled={!canAnnounce}
+                    onClick={() => void runAction('Gagnants publiés', () => publishWinners(campaign.id))}
+                  >
+                    Annoncer les gagnants
+                  </Button>
+                ) : null}
+              </Stack>
+            </SectionCard>
+
+            <SectionCard title="Résumé">
+              <InfoList rows={summaryRows} />
+            </SectionCard>
+          </Stack>
+        </Grid.Col>
+      </Grid>
 
       <CampaignFormModal
         opened={editOpen}

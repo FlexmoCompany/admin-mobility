@@ -68,8 +68,8 @@ export function ImageDropzone({
         style={{
           height: h,
           borderRadius: 12,
-          border: `2px dashed ${dragging ? '#3F6AF4' : 'var(--mantine-color-gray-4)'}`,
-          background: dragging ? '#F0F4FF' : value ? '#fff' : 'var(--mantine-color-gray-0)',
+          border: `2px dashed ${dragging ? 'var(--mantine-color-brand-5)' : 'var(--fm-border-strong)'}`,
+          background: dragging ? 'var(--fm-brand-soft)' : value ? 'var(--fm-surface)' : 'var(--fm-surface-subtle)',
           cursor: 'pointer',
           overflow: 'hidden',
           display: 'flex',
@@ -91,7 +91,7 @@ export function ImageDropzone({
           <Image src={value} alt="" fit="cover" h={h} w="100%" />
         ) : (
           <Box ta="center" px="xs">
-            <IconPhoto size={compact ? 22 : 28} color="#94A3B8" />
+            <IconPhoto size={compact ? 22 : 28} color="var(--fm-icon)" />
             <Text size="xs" c="dimmed" mt={4}>
               Glisser ou cliquer
             </Text>

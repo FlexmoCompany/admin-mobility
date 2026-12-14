@@ -1,56 +1,57 @@
-import { SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { SimpleGrid, Stack, Text } from '@mantine/core';
 import { Building2, Landmark, MapPin, Store } from 'lucide-react';
 
 import { SettingsCard } from '@/features/settings/components/settings-card';
+import { PageHeader } from '@/shared/ui/page-header';
 
-import { TerritoryBreadcrumbs } from './territory-breadcrumbs';
+import { useTerritoryCounts } from './territory-tabs';
 
 const CARDS = [
   {
-    to: '/settings/territory/villes',
+    key: 'villes',
     title: 'Villes',
     description: 'Créer et renommer les villes du réseau.',
     icon: Landmark,
-    color: 'indigo',
   },
   {
-    to: '/settings/territory/communes',
+    key: 'communes',
     title: 'Communes',
     description: 'Rattacher chaque commune à une ville.',
     icon: Building2,
-    color: 'cyan',
   },
   {
-    to: '/settings/territory/zones',
+    key: 'zones',
     title: 'Zones',
     description: 'Zones d’affectation des agents, dans une commune.',
     icon: MapPin,
-    color: 'teal',
   },
   {
-    to: '/settings/territory/stands',
+    key: 'stands',
     title: 'Stands',
-    description: 'Points de caisse collecteur / mixte, dans une zone.',
+    description: 'Points de caisse collecteur ou mixte, dans une zone.',
     icon: Store,
-    color: 'orange',
   },
 ] as const;
 
 export function TerritoryHubPage() {
+  const counts = useTerritoryCounts();
+
   return (
-    <Stack gap="xl">
-      <div>
-        <TerritoryBreadcrumbs />
-        <Title order={2}>Territoire</Title>
-        <Text c="dimmed" size="sm" maw={560}>
-          Un écran par modèle. Les agents sont rattachés à une zone ; les collecteurs et mixtes ont en
-          plus un stand.
-        </Text>
-      </div>
+    <Stack gap="lg">
+      <PageHeader title="Territoire" back={{ to: '/settings', label: 'Paramètres' }} />
+      <Text c="dimmed" maw={640}>
+        Hiérarchie ville, commune, zone, stand. Les agents sont rattachés à une zone ; les collecteurs
+        et mixtes ont en plus un stand.
+      </Text>
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        {CARDS.map((card) => (
-          <SettingsCard key={card.to} {...card} />
+        {CARDS.map(({ key, ...card }) => (
+          <SettingsCard
+            key={key}
+            to={`/settings/territory/${key}`}
+            meta={counts ? `${counts[key]} au total` : undefined}
+            {...card}
+          />
         ))}
       </SimpleGrid>
     </Stack>

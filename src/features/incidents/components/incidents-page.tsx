@@ -5,20 +5,22 @@ import {
   ActionIcon,
   Alert,
   Badge,
-  Card,
   Checkbox,
   Group,
-  Pagination,
   Select,
-  SimpleGrid,
   Stack,
   Table,
   Text,
   TextInput,
   Tooltip,
-  Title,
 } from '@mantine/core';
 import { IconAlertTriangle, IconEye, IconReload, IconSearch } from '@tabler/icons-react';
+
+import { formatDateTime, formatNumber } from '@/shared/lib/format';
+import { StatusBadge, type Tone } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import { getIncidentStats, listIncidents } from '../api/incidents-api';
 import type {
@@ -34,41 +36,58 @@ import type {
  * sont proposes: `mitigated` et `closed` n'ont pas d'equivalent backend.
  */
 const statusOptions = [
-  { value: 'open', label: 'Ouverts (echec ou en file)' },
+  { value: 'open', label: 'Ouverts (échec ou en file)' },
   { value: 'investigating', label: 'En cours de traitement' },
-  { value: 'resolved', label: 'Resolus' },
+  { value: 'resolved', label: 'Résolus' },
 ];
 
-const formatDateTime = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value)
-      )
-    : '-';
-
-const badgeColorBySeverity: Record<IncidentSeverity, string> = {
-  critical: 'red',
-  high: 'orange',
-  medium: 'yellow',
-  low: 'blue',
+const toneBySeverity: Record<IncidentSeverity, Tone> = {
+  critical: 'error',
+  high: 'warning',
+  medium: 'warning',
+  low: 'info',
 };
 
-const badgeColorByStatus: Record<IncidentStatus, string> = {
-  open: 'red',
-  investigating: 'blue',
-  mitigated: 'cyan',
-  resolved: 'green',
-  closed: 'gray',
+const labelBySeverity: Record<IncidentSeverity, string> = {
+  critical: 'Critique',
+  high: 'Élevée',
+  medium: 'Moyenne',
+  low: 'Faible',
 };
 
-const badgeColorByCategory: Record<IncidentCategory, string> = {
-  'fuel-card-creation': 'cyan',
-  'fuel-allocation': 'indigo',
-  'balance-diff': 'violet',
-  'fuel-purchase': 'pink',
-  sync: 'gray',
-  support: 'lime',
-  other: 'dark',
+const toneByStatus: Record<IncidentStatus, Tone> = {
+  open: 'error',
+  investigating: 'info',
+  mitigated: 'info',
+  resolved: 'success',
+  closed: 'neutral',
+};
+
+const labelByStatus: Record<IncidentStatus, string> = {
+  open: 'Ouvert',
+  investigating: 'En cours',
+  mitigated: 'Atténué',
+  resolved: 'Résolu',
+  closed: 'Clos',
+};
+
+const labelByCategory: Record<IncidentCategory, string> = {
+  'fuel-card-creation': 'Création de carte',
+  'fuel-allocation': 'Allocation carburant',
+  'balance-diff': 'Écart de solde',
+  'fuel-purchase': 'Achat carburant',
+  sync: 'Synchronisation',
+  support: 'Support',
+  other: 'Autre',
+};
+
+/** Les tags reprennent le statut brut de l'allocation : traduit à l'affichage. */
+const labelByTag: Record<string, string> = {
+  failed: 'Échec',
+  queued: 'En file',
+  processing: 'En cours',
+  success: 'Réussie',
+  allocation: 'Allocation',
 };
 
 export function IncidentsPage() {
@@ -113,16 +132,18 @@ export function IncidentsPage() {
   const stats = statsQuery.data;
   const incidents = incidentsQuery.data?.data?.items ?? [];
 
+  const hasError = statsQuery.isError || incidentsQuery.isError;
+  const pagination = incidentsQuery.data?.data;
+
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>Incidents</Title>
-        <Text c="dimmed" mt={4}>
-          Suivi des allocations de carte carburant : echecs, files d attente et relances.
-        </Text>
-      </div>
+      <PageHeader title="Incidents" />
 
-      {statsQuery.isError || incidentsQuery.isError ? (
+      <Text c="dimmed" size="sm">
+        Suivi des allocations de carte carburant : échecs, files d’attente et relances.
+      </Text>
+
+      {hasError ? (
         <Alert
           color="red"
           icon={<IconAlertTriangle size={18} />}
@@ -134,207 +155,170 @@ export function IncidentsPage() {
         </Alert>
       ) : null}
 
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Ouverts
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.open ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            En cours d investigation
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.investigating ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Critiques
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.critical ?? 0}
-          </Text>
-        </Card>
-        <Card withBorder radius="md" padding="lg">
-          <Text size="xs" c="dimmed" fw={700}>
-            Relancables
-          </Text>
-          <Text fw={800} size="xl" mt={4}>
-            {stats?.retryable ?? 0}
-          </Text>
-        </Card>
-      </SimpleGrid>
+      <KpiGrid>
+        <KpiCard label="Ouverts" value={formatNumber(stats?.open)} tone="warning" />
+        <KpiCard label="En cours de traitement" value={formatNumber(stats?.investigating)} tone="info" />
+        <KpiCard label="Critiques" value={formatNumber(stats?.critical)} tone="error" />
+        <KpiCard label="Relançables" value={formatNumber(stats?.retryable)} />
+      </KpiGrid>
 
-      <Card withBorder radius="md" padding="lg">
-        <Group justify="space-between" mb="sm">
-          <Text fw={700}>Liste des incidents</Text>
-          <Group gap={4} wrap="nowrap">
+      <TableCard
+        title="Liste des incidents"
+        toolbar={
+          <>
+            <TextInput
+              placeholder="Rechercher par référence, conducteur, erreur…"
+              leftSection={<IconSearch size={16} />}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.currentTarget.value);
+                setPage(1);
+              }}
+              w={320}
+            />
+            <Select
+              placeholder="Statut"
+              clearable
+              data={statusOptions}
+              value={status || null}
+              onChange={(value) => {
+                setStatus((value as IncidentStatus) ?? '');
+                setPage(1);
+              }}
+              w={240}
+            />
             <Checkbox
-              label="Relancables uniquement"
+              label="Relançables uniquement"
               checked={onlyRetryable}
               onChange={(event) => {
                 setOnlyRetryable(event.currentTarget.checked);
                 setPage(1);
               }}
             />
-            <Tooltip label="Rafraichir les incidents">
-              <ActionIcon
-                variant="subtle"
-                onClick={() => {
-                  statsQuery.refetch();
-                  incidentsQuery.refetch();
-                }}
-              >
-                <IconReload size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-        </Group>
-
-        <Group wrap="wrap">
-          <TextInput
-            placeholder="Rechercher par reference, conducteur, erreur..."
-            leftSection={<IconSearch size={16} />}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Statut"
-            clearable
-            data={statusOptions}
-            value={status || null}
-            onChange={(value) => {
-              setStatus((value as IncidentStatus) ?? '');
-              setPage(1);
-            }}
-          />
-        </Group>
-
-        <Table.ScrollContainer minWidth={1080} mt="md">
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Severite</Table.Th>
-                <Table.Th>Statut</Table.Th>
-                <Table.Th>Categorie</Table.Th>
-                <Table.Th>Titre</Table.Th>
-                <Table.Th>Concerne</Table.Th>
-                <Table.Th>Tentatives</Table.Th>
-                <Table.Th>Derniere erreur</Table.Th>
-                <Table.Th>Date</Table.Th>
-                <Table.Th>Tags</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {incidents.map((incident: IncidentRecord) => (
-                <Table.Tr key={incident.id}>
-                  <Table.Td>
-                    <Badge color={badgeColorBySeverity[incident.severity]} variant="light">
-                      {incident.severity}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge color={badgeColorByStatus[incident.status]} variant="light">
-                      {incident.status}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge color={badgeColorByCategory[incident.category]} variant="light">
-                      {incident.category}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Stack gap={2}>
-                      <Text fw={600}>{incident.title}</Text>
-                      <Text size="sm" c="dimmed">
-                        {incident.summary}
+          </>
+        }
+        actions={
+          <Tooltip label="Rafraîchir les incidents">
+            <ActionIcon
+              variant="default"
+              size="lg"
+              aria-label="Rafraîchir les incidents"
+              onClick={() => {
+                statsQuery.refetch();
+                incidentsQuery.refetch();
+              }}
+            >
+              <IconReload size={16} />
+            </ActionIcon>
+          </Tooltip>
+        }
+        minWidth={820}
+        loading={incidentsQuery.isLoading}
+        empty={!incidentsQuery.isError && incidents.length === 0}
+        emptyMessage="Aucun incident trouvé pour ces filtres."
+        pagination={
+          pagination
+            ? {
+                page,
+                totalPages: pagination.totalPages,
+                total: pagination.total,
+                limit: pagination.limit,
+                noun: 'incidents',
+                onChange: setPage,
+              }
+            : undefined
+        }
+      >
+        <Table horizontalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Sévérité · statut</Table.Th>
+              <Table.Th>Incident</Table.Th>
+              <Table.Th>Concerné</Table.Th>
+              <Table.Th ta="right">Tentatives</Table.Th>
+              <Table.Th>Date</Table.Th>
+              <Table.Th>Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {incidents.map((incident: IncidentRecord) => (
+              <Table.Tr key={incident.id}>
+                <Table.Td>
+                  <Stack gap={4} align="flex-start">
+                    <StatusBadge tone={toneBySeverity[incident.severity]}>
+                      {labelBySeverity[incident.severity]}
+                    </StatusBadge>
+                    <StatusBadge tone={toneByStatus[incident.status]}>
+                      {labelByStatus[incident.status]}
+                    </StatusBadge>
+                  </Stack>
+                </Table.Td>
+                <Table.Td>
+                  <Stack gap={2}>
+                    <Text size="sm" fw={600}>
+                      {incident.title}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {labelByCategory[incident.category]} · {incident.summary}
+                    </Text>
+                    {incident.lastError && incident.lastError !== incident.summary ? (
+                      <Text size="xs" c="var(--fm-error-text)" lineClamp={2} title={incident.lastError}>
+                        {incident.lastError}
                       </Text>
-                    </Stack>
-                  </Table.Td>
-                  <Table.Td>
-                    {incident.driverId ? (
-                      <Text component={Link} to={`/drivers/${incident.driverId}`}>
-                        {incident.owner ?? 'Driver'}
-                      </Text>
-                    ) : (
-                      incident.owner ?? '-'
-                    )}
-                  </Table.Td>
-                  <Table.Td>{incident.attempts ?? 0}</Table.Td>
-                  <Table.Td>
-                    <Tooltip label={incident.lastError}>
-                      <Text size="sm" lineClamp={2}>
-                        {incident.lastError ?? '-'}
-                      </Text>
-                    </Tooltip>
-                  </Table.Td>
-                  <Table.Td>{formatDateTime(incident.occurredAt)}</Table.Td>
-                  <Table.Td>
+                    ) : null}
                     <Group gap={4}>
                       {incident.tags.slice(0, 3).map((tag) => (
-                        <Badge key={tag} size="sm" variant="outline">
-                          {tag}
+                        <Badge key={tag} size="sm" variant="outline" color="gray">
+                          {labelByTag[tag] ?? tag}
                         </Badge>
                       ))}
                     </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap={4} wrap="nowrap">
-                      {incident.navigateTo ? (
-                        <Tooltip label="Voir le detail">
-                          <ActionIcon
-                            component={Link}
-                            to={incident.navigateTo}
-                            variant="subtle"
-                            aria-label="Voir le detail"
-                          >
-                            <IconEye size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      ) : null}
-                      {incident.retryable ? (
-                        <Tooltip label="Relancer (vue detaillee des allocations)">
-                          <ActionIcon
-                            component={Link}
-                            to={incident.navigateTo ?? '/cards-balances'}
-                            variant="subtle"
-                            aria-label="Relancer"
-                          >
-                            <IconReload size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      ) : null}
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-              {incidents.length === 0 && !incidentsQuery.isLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={10}>
-                    <Text c="dimmed">Aucun incident trouve pour ces filtres.</Text>
-                  </Table.Td>
-                </Table.Tr>
-              ) : null}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-
-        <Group justify="flex-end" mt="md">
-          <Pagination
-            value={page}
-            onChange={setPage}
-            total={incidentsQuery.data?.data?.totalPages ?? 1}
-          />
-        </Group>
-      </Card>
+                  </Stack>
+                </Table.Td>
+                <Table.Td>
+                  {incident.driverId ? (
+                    <Text component={Link} to={`/drivers/${incident.driverId}`} size="sm" c="var(--fm-brand-text)" fw={600}>
+                      {incident.owner ?? 'Conducteur'}
+                    </Text>
+                  ) : (
+                    incident.owner ?? '—'
+                  )}
+                </Table.Td>
+                <Table.Td ta="right">{formatNumber(incident.attempts ?? 0)}</Table.Td>
+                <Table.Td className="tabular">{formatDateTime(incident.occurredAt)}</Table.Td>
+                <Table.Td>
+                  <Group gap={4} wrap="nowrap">
+                    {incident.navigateTo ? (
+                      <Tooltip label="Voir le détail">
+                        <ActionIcon
+                          component={Link}
+                          to={incident.navigateTo}
+                          variant="subtle"
+                          aria-label="Voir le détail"
+                        >
+                          <IconEye size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    ) : null}
+                    {incident.retryable ? (
+                      <Tooltip label="Relancer (vue détaillée des allocations)">
+                        <ActionIcon
+                          component={Link}
+                          to={incident.navigateTo ?? '/cards-balances'}
+                          variant="subtle"
+                          aria-label="Relancer"
+                        >
+                          <IconReload size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    ) : null}
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
     </Stack>
   );
 }

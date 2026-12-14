@@ -1,5 +1,5 @@
+/* Règles globales du design system. Les variables --fm-* viennent de src/theme/theme.ts. */
 :root {
-  font-family: Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,7 +18,7 @@ body,
 }
 
 body {
-  background: light-dark(#f4f6fa, #0f141c);
+  background: var(--fm-canvas);
 }
 
 button,
@@ -27,164 +27,163 @@ textarea {
   font: inherit;
 }
 
-.admin-shell {
-  background:
-    linear-gradient(180deg, light-dark(rgba(15, 23, 42, 0.03), rgba(255, 255, 255, 0.02)), transparent 260px),
-    light-dark(#f4f6fa, #0f141c);
+a {
+  color: var(--fm-brand-text);
 }
 
+/* Montants, compteurs et horodatages alignés. */
+.mantine-Table-table,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mantine-Paper-root[data-with-border] {
+  border-color: var(--fm-border);
+}
+
+.mantine-Table-thead {
+  background: var(--fm-surface-subtle);
+}
+
+.mantine-Table-th {
+  color: var(--fm-text-caption);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mantine-Table-tr {
+  border-color: var(--fm-border-faint);
+  transition: background-color 100ms ease-out;
+}
+
+tr.fm-row-clickable {
+  cursor: pointer;
+}
+
+tr.fm-row-selected,
+tr.fm-row-selected:hover {
+  background: var(--fm-brand-soft);
+}
+
+/* Coque */
 .admin-header {
-  border-bottom: 1px solid light-dark(#dfe4ec, #242b36);
-  background: light-dark(rgba(255, 255, 255, 0.92), rgba(17, 24, 34, 0.92));
-  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--fm-border);
+  background: var(--fm-surface);
 }
 
 .admin-navbar {
-  border-right: 1px solid light-dark(#dfe4ec, #242b36);
-  background: light-dark(#ffffff, #111822);
-  overflow: hidden;
+  border-right: 1px solid var(--fm-border);
+  background: var(--fm-surface);
 }
 
 .admin-main {
   min-height: 100vh;
-}
-
-.header-title {
-  line-height: 1.1;
-}
-
-.operator-text {
-  text-align: left;
-}
-
-.brand-panel {
-  border: 1px solid light-dark(#e2e8f0, #263242);
-  border-radius: 8px;
-  background: light-dark(#f8fafc, #151d28);
-  padding: 10px 12px;
-}
-
-.admin-nav-section {
-  padding: 0 8px 2px;
-  letter-spacing: 0.04em;
+  background: var(--fm-canvas);
 }
 
 .admin-nav-link {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 3px 8px;
+  gap: 12px;
+  padding: 7px 8px;
   border-radius: 8px;
-  color: inherit;
+  color: var(--fm-text-secondary);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color 100ms ease-out;
+}
+
+.admin-nav-link svg {
+  flex-shrink: 0;
+  color: var(--fm-icon);
 }
 
 .admin-nav-link:hover {
-  background: light-dark(#f1f5f9, #192333);
+  background: var(--fm-surface-subtle);
 }
 
 .admin-nav-link.active {
-  background: light-dark(#eef4ff, #17243a);
+  background: var(--fm-brand-soft);
+  color: var(--fm-brand-text);
+  font-weight: 600;
 }
 
-.settings-hub-card:hover {
-  border-color: light-dark(var(--mantine-color-blue-3), var(--mantine-color-blue-8));
-  box-shadow: 0 8px 24px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.25));
+.admin-nav-link.active svg {
+  color: inherit;
+}
+
+/* Cartes et listes */
+.fm-card-head {
+  padding: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--fm-border);
+}
+
+.fm-card-foot {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+}
+
+.fm-well {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--fm-border);
+  border-radius: 8px;
+  background: var(--fm-surface-subtle);
+}
+
+.fm-kpi-value {
+  font-family: var(--fm-font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.875rem;
+  letter-spacing: -0.25px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fm-list-row {
+  display: block;
+  width: 100%;
+  padding: var(--mantine-spacing-lg);
+  border: 0;
+  border-bottom: 1px solid var(--fm-border-faint);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  transition: background-color 100ms ease-out;
+}
+
+.fm-list-row:hover {
+  background: var(--fm-surface-subtle);
+}
+
+.fm-list-row[data-selected] {
+  background: var(--fm-brand-soft);
+}
+
+.fm-link-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 100ms ease-out;
+}
+
+a.fm-link-card:hover {
+  border-color: var(--mantine-color-brand-5);
 }
 
 .auth-shell {
   min-height: 100vh;
   display: flex;
   align-items: center;
-  background:
-    radial-gradient(circle at 20% 15%, light-dark(rgba(37, 99, 235, 0.12), rgba(59, 130, 246, 0.2)), transparent 30%),
-    linear-gradient(135deg, light-dark(#f7f9fc, #0f141c), light-dark(#eef3f9, #111827));
+  background: var(--fm-canvas);
 }
 
 .auth-title {
   max-width: 620px;
-  font-size: clamp(2.25rem, 4vw, 4.25rem);
-  line-height: 1.04;
-}
-
-.auth-card {
-  background: light-dark(rgba(255, 255, 255, 0.94), rgba(18, 26, 38, 0.94));
-}
-
-.page-stack {
-  max-width: 1720px;
-  margin: 0 auto;
-}
-
-.page-header {
-  background: light-dark(#ffffff, #121a25);
-}
-
-.chart-card {
-  min-height: 320px;
-}
-
-.span-2 {
-  grid-column: span 2;
-}
-
-.span-3 {
-  grid-column: span 3;
-}
-
-.table-search {
-  flex: 1;
-  min-width: min(100%, 360px);
-}
-
-.admin-table {
-  min-width: 920px;
-}
-
-.admin-table th {
-  color: light-dark(#64748b, #94a3b8);
-  font-size: 11px;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.table-object-button,
-.action-card {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-
-.table-object-button {
-  padding: 0;
-}
-
-.action-card {
-  padding: 10px;
-  border: 1px solid light-dark(#e2e8f0, #263242);
-  border-radius: 8px;
-}
-
-.action-card:hover {
-  background: light-dark(#f8fafc, #172033);
-}
-
-.info-box {
-  padding: 12px;
-  border: 1px solid light-dark(#e2e8f0, #263242);
-  border-radius: 8px;
-  background: light-dark(#f8fafc, #151d28);
-}
-
-@media (max-width: 75em) {
-  .span-2,
-  .span-3 {
-    grid-column: auto;
-  }
+  font-size: clamp(2rem, 3.5vw, 3rem);
+  line-height: 1.15;
 }
 
 @media (max-width: 48em) {
@@ -194,13 +193,5 @@ textarea {
 
   .auth-shell {
     align-items: flex-start;
-  }
-
-  .page-header :where(.mantine-Group-root) {
-    align-items: stretch;
-  }
-
-  .page-header :where(.mantine-Button-root) {
-    flex: 1;
   }
 }

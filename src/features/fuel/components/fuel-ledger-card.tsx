@@ -1,17 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, Group, Table, Text, Title } from '@mantine/core';
+import { Table, Text } from '@mantine/core';
 
 import { ApiError } from '@/shared/api/http';
 import { getLedger, type LedgerResponse } from '@/features/treasury/api/treasury-api';
+import { formatXof } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
+import { SectionCard } from '@/shared/ui/section-card';
 
 const ACCOUNT_LABELS: Record<string, string> = {
-  PREPAID: 'Prepaye chauffeur',
+  PREPAID: 'Prépayé chauffeur',
   SOLDE: 'Solde',
   BONUS: 'Bonus chauffeur',
   INCOME_TIER: 'Marge paliers',
-  INCOME_PENALTY: 'Penalites',
+  INCOME_PENALTY: 'Pénalités',
   EXPENSE_CASHBACK: 'Cashback',
-  CASHBACK_DUE: 'Cashback du',
+  CASHBACK_DUE: 'Cashback dû',
   TOTAL: 'Total',
   WAVE: 'Wave',
   FLEXMO: 'FlexMo',
@@ -24,12 +27,7 @@ function accountLabel(code: string) {
   return owner ? `${label} · ${owner.slice(-6)}` : label;
 }
 
-const formatCents = (cents: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
+const formatCents = (cents: number) => formatXof(cents / 100);
 
 /**
  * Ecriture comptable de l'achat, telle que passee au grand livre finance.
@@ -56,26 +54,20 @@ export function FuelLedgerCard({ purchaseId }: { purchaseId: string }) {
   const lines = ledger?.lines ?? [];
 
   return (
-    <Card withBorder radius="md" padding="lg">
-      <Group justify="space-between" mb="md">
-        <Title order={4}>Grand livre</Title>
-        {ledgerQuery.isLoading ? null : ledger ? (
-          <Badge color="green" variant="light">
-            Ecriture passee
-          </Badge>
+    <SectionCard
+      title="Grand livre"
+      action={
+        ledgerQuery.isLoading ? null : ledger ? (
+          <StatusBadge tone="success">Écriture passée</StatusBadge>
         ) : ledgerQuery.isError ? (
-          <Badge color="red" variant="light">
-            Indisponible
-          </Badge>
+          <StatusBadge tone="error">Indisponible</StatusBadge>
         ) : (
-          <Badge color="yellow" variant="light">
-            En attente
-          </Badge>
-        )}
-      </Group>
-
+          <StatusBadge tone="warning">En attente</StatusBadge>
+        )
+      }
+    >
       {ledgerQuery.isLoading ? (
-        <Text c="dimmed">Chargement de l&apos;ecriture...</Text>
+        <Text c="dimmed">Chargement de l&apos;écriture...</Text>
       ) : ledgerQuery.isError ? (
         <Text c="red">
           {ledgerQuery.error instanceof Error
@@ -84,16 +76,16 @@ export function FuelLedgerCard({ purchaseId }: { purchaseId: string }) {
         </Text>
       ) : !ledger ? (
         <Text c="dimmed">
-          Pas encore au grand livre. L&apos;ecriture est transmise par tiers-service
-          quelques secondes apres la validation de l&apos;achat.
+          Pas encore au grand livre. L&apos;écriture est transmise par tiers-service
+          quelques secondes après la validation de l&apos;achat.
         </Text>
       ) : (
-        <Table>
+        <Table horizontalSpacing="xs">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Compte</Table.Th>
-              <Table.Th ta="right">Debit</Table.Th>
-              <Table.Th ta="right">Credit</Table.Th>
+              <Table.Th ta="right">Débit</Table.Th>
+              <Table.Th ta="right">Crédit</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -111,6 +103,6 @@ export function FuelLedgerCard({ purchaseId }: { purchaseId: string }) {
           </Table.Tbody>
         </Table>
       )}
-    </Card>
+    </SectionCard>
   );
 }

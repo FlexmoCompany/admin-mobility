@@ -13,6 +13,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconPencil } from '@tabler/icons-react';
 
+import { formatNumber } from '@/shared/lib/format';
 import {
   createCommune,
   flattenCommunes,
@@ -113,7 +114,7 @@ export function CommunesPage() {
                 <Table.Tr>
                   <Table.Th>Nom</Table.Th>
                   <Table.Th>Ville</Table.Th>
-                  <Table.Th>Zones</Table.Th>
+                  <Table.Th ta="right">Zones</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -124,7 +125,7 @@ export function CommunesPage() {
                       <Text fw={600}>{c.name}</Text>
                     </Table.Td>
                     <Table.Td>{c.villeName}</Table.Td>
-                    <Table.Td>{c.zonesCount}</Table.Td>
+                    <Table.Td ta="right">{formatNumber(c.zonesCount)}</Table.Td>
                     <Table.Td>
                       <Group justify="flex-end">
                         <Tooltip label="Renommer">

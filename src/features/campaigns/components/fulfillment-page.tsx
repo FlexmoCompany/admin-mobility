@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Badge, Button, Group, Image, Stack, Table, Text, Title } from '@mantine/core';
+import { Button, Image, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+
+import { formatNumber } from '@/shared/lib/format';
+import { StatusBadge } from '@/shared/ui/badges';
+import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
+import { PageHeader } from '@/shared/ui/page-header';
+import { TableCard } from '@/shared/ui/table-card';
 
 import type { CampaignGrant } from '../types';
 import { GRANT_STATUS_LABEL } from '../labels';
@@ -9,12 +14,15 @@ import { listGrants, patchGrant } from '../api';
 
 export function FulfillmentPage() {
   const [grants, setGrants] = useState<CampaignGrant[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const reload = async () => {
     try {
       setGrants(await listGrants());
     } catch {
       setGrants([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -40,64 +48,69 @@ export function FulfillmentPage() {
     }
   };
 
+  const kpi = (value: number) => (loading ? '—' : formatNumber(value));
+  const pendingCount = grants.filter((g) => g.status === 'pending').length;
+  const deliveredCount = grants.filter((g) => g.status === 'delivered').length;
+
   return (
     <Stack gap="lg">
-      <Group justify="space-between">
-        <div>
-          <Title order={2}>Livraison des lots</Title>
-          <Text c="dimmed" size="sm">
-            Lots à remettre après publication des gagnants
-          </Text>
-        </div>
-        <Button component={Link} to="/campaigns" variant="light">
-          Campagnes
-        </Button>
-      </Group>
+      <PageHeader title="Livraison des lots" superadmin back={{ to: '/campaigns', label: 'Campagnes' }} />
 
-      <Table striped withTableBorder>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Image</Table.Th>
-            <Table.Th>Campagne</Table.Th>
-            <Table.Th>Chauffeur</Table.Th>
-            <Table.Th>Lot</Table.Th>
-            <Table.Th>Statut</Table.Th>
-            <Table.Th />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {grants.map((g) => (
-            <Table.Tr key={g.id}>
-              <Table.Td>
-                {g.imageUrl ? (
-                  <Image src={g.imageUrl} alt={g.prizeLabel} w={48} h={48} radius="sm" fit="cover" />
-                ) : (
-                  <Text size="xs" c="dimmed">
-                    —
-                  </Text>
-                )}
-              </Table.Td>
-              <Table.Td>{g.campaignTitle}</Table.Td>
-              <Table.Td>{g.driverName}</Table.Td>
-              <Table.Td>{g.prizeLabel}</Table.Td>
-              <Table.Td>
-                <Badge color={g.status === 'delivered' ? 'green' : 'orange'}>
-                  {GRANT_STATUS_LABEL[g.status]}
-                </Badge>
-              </Table.Td>
-              <Table.Td>
-                {g.status === 'pending' ? (
-                  <Button size="xs" onClick={() => void markDelivered(g)}>
-                    Marquer livré
-                  </Button>
-                ) : null}
-              </Table.Td>
+      <KpiGrid cols={3}>
+        <KpiCard label="À livrer" value={kpi(pendingCount)} tone={pendingCount > 0 ? 'warning' : 'neutral'} />
+        <KpiCard label="Livrés" value={kpi(deliveredCount)} tone="success" />
+        <KpiCard label="Lots attribués" value={kpi(grants.length)} />
+      </KpiGrid>
+
+      <TableCard
+        title="Lots à remettre après publication des gagnants"
+        loading={loading}
+        empty={grants.length === 0}
+        emptyMessage="Aucun lot à livrer."
+      >
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Image</Table.Th>
+              <Table.Th>Campagne</Table.Th>
+              <Table.Th>Chauffeur</Table.Th>
+              <Table.Th>Lot</Table.Th>
+              <Table.Th>Statut</Table.Th>
+              <Table.Th />
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-
-      {grants.length === 0 ? <Text c="dimmed">Aucun lot à livrer.</Text> : null}
+          </Table.Thead>
+          <Table.Tbody>
+            {grants.map((g) => (
+              <Table.Tr key={g.id}>
+                <Table.Td>
+                  {g.imageUrl ? (
+                    <Image src={g.imageUrl} alt={g.prizeLabel} w={48} h={48} radius="sm" fit="cover" />
+                  ) : (
+                    <Text size="xs" c="dimmed">
+                      —
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td>{g.campaignTitle}</Table.Td>
+                <Table.Td>{g.driverName}</Table.Td>
+                <Table.Td>{g.prizeLabel}</Table.Td>
+                <Table.Td>
+                  <StatusBadge tone={g.status === 'delivered' ? 'success' : 'warning'}>
+                    {GRANT_STATUS_LABEL[g.status]}
+                  </StatusBadge>
+                </Table.Td>
+                <Table.Td ta="right">
+                  {g.status === 'pending' ? (
+                    <Button size="xs" onClick={() => void markDelivered(g)}>
+                      Marquer livré
+                    </Button>
+                  ) : null}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </TableCard>
     </Stack>
   );
 }

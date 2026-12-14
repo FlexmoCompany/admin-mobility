@@ -35,11 +35,12 @@ export function AllocationModal({
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           {driverLabel
-            ? `Crediter la carte carburant de ${driverLabel}.`
-            : 'Crediter la carte carburant selectionnee.'}
+            ? `Créditer la carte carburant de ${driverLabel}.`
+            : 'Créditer la carte carburant sélectionnée.'}
         </Text>
         <TextInput
-          label="Montant (FCFA)"
+          label="Montant (F CFA)"
+          className="tabular"
           type="number"
           min="1"
           value={amount}

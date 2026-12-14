@@ -8,10 +8,11 @@ import {
   PasswordInput,
   Select,
   Stack,
-  Text,
   TextInput,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+
+import { InfoList } from '@/shared/ui/section-card';
 
 import { flattenTerritory, getTerritory } from '@/features/territory/api';
 import type {
@@ -259,10 +260,15 @@ export function HandoverModal({ collector, isSubmitting, onClose, onSubmit }: Ha
     <Modal opened={Boolean(collector)} onClose={onClose} centered title="Remise à la patrouille">
       {collector ? (
         <Stack>
-          <Text size="sm">
-            {collector.firstName} {collector.lastName} · {collector.station ?? 'Stand'} — en caisse :{' '}
-            <b>{money(cash)}</b>
-          </Text>
+          <div className="fm-well">
+            <InfoList
+              rows={[
+                { label: 'Collecteur', value: `${collector.firstName} ${collector.lastName}` },
+                { label: 'Stand', value: collector.station ?? 'Stand' },
+                { label: 'En caisse', value: money(cash) },
+              ]}
+            />
+          </div>
           <NumberInput
             label="Montant récupéré (F CFA)"
             value={amount}
