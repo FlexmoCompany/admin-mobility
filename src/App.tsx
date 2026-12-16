@@ -1,5 +1,6 @@
 import { AppQueryProvider } from '@/app/providers/query-provider';
 import { MantineProvider } from '@mantine/core';
+import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { useEffect } from 'react';
 import { RouterProvider } from 'react-router-dom';
@@ -21,10 +22,12 @@ export function App() {
       cssVariablesResolver={cssVariablesResolver}
       defaultColorScheme="light"
     >
-      <Notifications position="top-right" />
-      <AppQueryProvider>
-        <RouterProvider router={appRouter} />
-      </AppQueryProvider>
+      <DatesProvider settings={{ locale: 'fr', firstDayOfWeek: 1 }}>
+        <Notifications position="top-right" />
+        <AppQueryProvider>
+          <RouterProvider router={appRouter} />
+        </AppQueryProvider>
+      </DatesProvider>
     </MantineProvider>
   );
 }

@@ -6,6 +6,8 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/charts/styles.css';
 import '@mantine/spotlight/styles.css';
+import '@mantine/dates/styles.css';
+import 'dayjs/locale/fr';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

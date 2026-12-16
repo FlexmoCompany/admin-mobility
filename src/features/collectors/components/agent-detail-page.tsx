@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, Button, Center, Group, Loader, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconCash, IconSearch, IconSettings } from '@tabler/icons-react';
@@ -208,8 +211,28 @@ function RecordsTab({ agentId, type }: { agentId: string; type: RecordType }) {
               w={180}
             />
           ) : null}
-          <TextInput type="date" aria-label="Du" value={from} onChange={(e) => reset(setFrom)(e.currentTarget.value)} w={150} />
-          <TextInput type="date" aria-label="Au" value={to} onChange={(e) => reset(setTo)(e.currentTarget.value)} w={150} />
+          <DateInput
+            valueFormat="DD/MM/YYYY"
+            dateParser={parseFrDate}
+            clearable
+            aria-label="Du"
+            placeholder="Du"
+            value={from || null}
+            maxDate={to || undefined}
+            onChange={(value) => reset(setFrom)(toIsoDay(value))}
+            w={150}
+          />
+          <DateInput
+            valueFormat="DD/MM/YYYY"
+            dateParser={parseFrDate}
+            clearable
+            aria-label="Au"
+            placeholder="Au"
+            value={to || null}
+            minDate={from || undefined}
+            onChange={(value) => reset(setTo)(toIsoDay(value))}
+            w={150}
+          />
         </>
       }
       pagination={
