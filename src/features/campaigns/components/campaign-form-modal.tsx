@@ -16,6 +16,9 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 
 import type {
   Campaign,
@@ -301,17 +304,21 @@ export function CampaignFormModal({
                   onChange={(e) => set('coverage', e.currentTarget.value)}
                 />
                 <Group grow>
-                  <TextInput
+                  <DateInput
+                    valueFormat="DD/MM/YYYY"
+                    dateParser={parseFrDate}
                     label="Début"
-                    type="date"
-                    value={form.startsAt}
-                    onChange={(e) => set('startsAt', e.currentTarget.value)}
+                    value={form.startsAt || null}
+                    maxDate={form.endsAt || undefined}
+                    onChange={(value) => set('startsAt', toIsoDay(value))}
                   />
-                  <TextInput
+                  <DateInput
+                    valueFormat="DD/MM/YYYY"
+                    dateParser={parseFrDate}
                     label="Fin"
-                    type="date"
-                    value={form.endsAt}
-                    onChange={(e) => set('endsAt', e.currentTarget.value)}
+                    value={form.endsAt || null}
+                    minDate={form.startsAt || undefined}
+                    onChange={(value) => set('endsAt', toIsoDay(value))}
                   />
                   <NumberInput
                     label="Plafond inscriptions"

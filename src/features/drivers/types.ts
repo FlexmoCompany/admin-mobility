@@ -215,3 +215,21 @@ export interface UpdateDriverPayload {
   status?: DriverStatus;
   vehicleType?: DriverVehicleType;
 }
+
+/** Carte Fleet TotalEnergies attribuée au conducteur (route admin `/admin/driver/:id/fleet-card`). */
+export interface DriverFleetCard {
+  holderName: string;
+  teCardNumber: string | null;
+  status: string;
+  assignedAt: string | null;
+  expiredDate: string | null;
+  /** Seul un superadmin reçoit le PIN ; les autres rôles reçoivent `null`. */
+  pin: string | null;
+  pinRestricted: boolean;
+}
+
+export interface DriverFleetCardResponse {
+  success: boolean;
+  message?: string;
+  card: DriverFleetCard | null;
+}

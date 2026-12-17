@@ -75,13 +75,58 @@ export interface ClosureRow {
   createdAt: string;
 }
 
+export interface AgentActivity {
+  recruited: number;
+  viaStand: number;
+  effectifs: number;
+  effectifRate: number;
+  today: { enrolled: number; effectifs: number };
+  month: { enrolled: number; effectifs: number };
+  /** Null pour un collecteur pur (non rémunéré à l'effectif). */
+  gains: { today: number; month: number } | null;
+}
+
 export interface CollectorDetail {
   collector: Collector;
   till: TillSummary | null;
   registeredDrivers: number;
-  recharges: CashRechargeRow[];
-  handovers: HandoverRow[];
-  closures: ClosureRow[];
+  activity: AgentActivity;
+}
+
+export type RecordType = 'drivers' | 'recharges' | 'handovers' | 'closures';
+
+export interface RecordFilters {
+  q?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AgentDriverRow {
+  id: string;
+  name: string | null;
+  phoneNumber: string;
+  reference: string;
+  status: string;
+  createdAt: string;
+  effectifAt: string | null;
+  origin: 'stand' | 'code';
+}
+
+export interface RecordRowByType {
+  drivers: AgentDriverRow;
+  recharges: CashRechargeRow;
+  handovers: HandoverRow;
+  closures: ClosureRow;
+}
+
+export interface RecordsPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 export interface CollectorsSummary {
@@ -120,6 +165,14 @@ export const listCollectors = async () =>
 
 export const getCollector = (id: string) =>
   requestJson<CollectorDetail & { success: boolean }>('tiersService', `/admin/collectors/${id}`);
+
+export const getCollectorRecords = <T extends RecordType>(id: string, type: T, filters: RecordFilters) => {
+  const params = new URLSearchParams({ type });
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  });
+  return requestJson<RecordsPage<RecordRowByType[T]>>('tiersService', `/admin/collectors/${id}/records?${params}`);
+};
 
 export const createCollector = (payload: CreateCollectorPayload) =>
   requestJson<{ collector: Collector }>('tiersService', '/admin/collectors', { method: 'POST', body: payload });

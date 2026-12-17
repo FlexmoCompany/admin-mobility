@@ -12,6 +12,10 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { DateTimePicker } from '@mantine/dates';
+import dayjs from 'dayjs';
+
+import { toIsoDateTime } from '@/shared/lib/date-input';
 
 import {
   ANNOUNCEMENT_LIMITS,
@@ -39,7 +43,7 @@ interface AnnouncementFormModalProps {
   onSubmit: (input: AnnouncementInput, options: { publish: boolean }) => Promise<void>;
 }
 
-/** ISO -> valeur d'un <input type="datetime-local"> (heure locale). */
+/** ISO -> valeur du DateTimePicker, en heure locale. */
 const toLocalInput = (iso: string | null | undefined) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -47,7 +51,8 @@ const toLocalInput = (iso: string | null | undefined) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+// Le sélecteur renvoie « AAAA-MM-JJ HH:mm:ss » ; dayjs le lit de façon fiable (Safari compris).
+const fromLocalInput = (value: string) => (value ? dayjs(value).toISOString() : null);
 
 export function AnnouncementFormModal({
   opened,
@@ -85,8 +90,8 @@ export function AnnouncementFormModal({
   }, [opened, announcement]);
 
   const hasTarget = ctaMode === 'route' ? Boolean(ctaRoute) : ctaMode === 'url' ? ctaUrl.trim().length > 0 : false;
-  const windowInvalid = Boolean(startsAt && endsAt && new Date(endsAt) <= new Date(startsAt));
-  const endInPast = Boolean(endsAt && new Date(endsAt) <= new Date());
+  const windowInvalid = Boolean(startsAt && endsAt && !dayjs(endsAt).isAfter(dayjs(startsAt)));
+  const endInPast = Boolean(endsAt && !dayjs(endsAt).isAfter(dayjs()));
   const canSubmit =
     title.trim().length > 0 &&
     body.trim().length > 0 &&
@@ -207,19 +212,25 @@ export function AnnouncementFormModal({
               allowDeselect={false}
             />
             <Group grow align="flex-start">
-              <TextInput
-                type="datetime-local"
+              <DateTimePicker
+                valueFormat="DD/MM/YYYY HH:mm"
+                clearable
                 label="Début (facultatif)"
                 description="Vide : dès la publication"
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.currentTarget.value)}
+                placeholder="Dès la publication"
+                value={startsAt || null}
+                maxDate={endsAt || undefined}
+                onChange={(value) => setStartsAt(toIsoDateTime(value))}
               />
-              <TextInput
-                type="datetime-local"
+              <DateTimePicker
+                valueFormat="DD/MM/YYYY HH:mm"
+                clearable
                 label="Fin (facultatif)"
                 description="Vide : jusqu'à l'archivage"
-                value={endsAt}
-                onChange={(e) => setEndsAt(e.currentTarget.value)}
+                placeholder="Jusqu'à l'archivage"
+                value={endsAt || null}
+                minDate={startsAt || undefined}
+                onChange={(value) => setEndsAt(toIsoDateTime(value))}
                 error={windowInvalid ? 'La fin doit suivre le début.' : endInPast ? 'Date déjà passée.' : undefined}
               />
             </Group>

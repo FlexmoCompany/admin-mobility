@@ -7,6 +7,7 @@ import {
   Divider,
   Group,
   Kbd,
+  Menu,
   Stack,
   Text,
   Tooltip,
@@ -198,25 +199,41 @@ export function Sidebar({ items, activePath, collapsed, onToggleCollapsed }: Sid
         bg="var(--fm-surface-subtle)"
         style={{ flexShrink: 0, borderTop: '1px solid var(--fm-border)', flexDirection: collapsed ? 'column' : 'row' }}
       >
-        {collapsed ? (
-          <Tooltip label={`Mon compte : ${operator?.name ?? 'Ops'}`} position="right">
-            <ActionIcon component={Link} to="/my-account" variant="subtle" color="gray" aria-label="Mon compte">
-              <IconUserCircle size={18} />
-            </ActionIcon>
-          </Tooltip>
-        ) : (
-          <Box component={Link} to="/my-account" title="Mon compte" c="inherit" td="none" style={{ minWidth: 0 }}>
-            <Group gap={6} wrap="nowrap">
-              <Text size="sm" fw={600} c="var(--mantine-color-text)" truncate>
-                {operator?.name ?? 'Ops'}
-              </Text>
-              {operator?.role === 'superadmin' ? <SaChip /> : null}
-            </Group>
-            <Text size="xs" c="var(--fm-text-caption)" truncate>
-              {operator?.email || operator?.role}
-            </Text>
-          </Box>
-        )}
+        <Menu position={collapsed ? 'right-end' : 'top-start'} width={220} shadow="md">
+          <Menu.Target>
+            <UnstyledButton
+              className="admin-account-trigger"
+              aria-label={`Compte de ${operator?.name ?? 'Ops'}`}
+              title="Menu du compte"
+              style={{ minWidth: 0 }}
+            >
+              {collapsed ? (
+                <IconUserCircle size={22} />
+              ) : (
+                <Group gap={6} wrap="nowrap">
+                  <Box style={{ minWidth: 0 }}>
+                    <Text size="sm" fw={600} c="var(--mantine-color-text)" truncate>
+                      {operator?.name ?? 'Ops'}
+                    </Text>
+                    <Text size="xs" c="var(--fm-text-caption)" truncate>
+                      {operator?.email || operator?.role}
+                    </Text>
+                  </Box>
+                  {operator?.role === 'superadmin' ? <SaChip /> : null}
+                </Group>
+              )}
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item component={Link} to="/my-account" leftSection={<IconUserCircle size={16} />}>
+              Profil
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => void logout()}>
+              Se déconnecter
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
         <Group gap={2} wrap="nowrap" style={{ flexDirection: collapsed ? 'column' : 'row' }}>
           <Tooltip label={isDark ? 'Mode clair' : 'Mode sombre'} position={collapsed ? 'right' : 'top'}>
             <ActionIcon
@@ -226,11 +243,6 @@ export function Sidebar({ items, activePath, collapsed, onToggleCollapsed }: Sid
               onClick={() => setColorScheme(isDark ? 'light' : 'dark')}
             >
               {isDark ? <IconSun size={17} /> : <IconMoon size={17} />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Se déconnecter" position={collapsed ? 'right' : 'top'}>
-            <ActionIcon variant="subtle" color="gray" aria-label="Se déconnecter" onClick={() => void logout()}>
-              <IconLogout size={17} />
             </ActionIcon>
           </Tooltip>
           <Tooltip label={collapsed ? 'Déplier le menu' : 'Replier le menu'} position={collapsed ? 'right' : 'top'}>
