@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
@@ -19,12 +19,23 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconCash, IconEye, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconCash,
+  IconEye,
+  IconMapPin,
+  IconPlus,
+  IconSearch,
+  IconSettings,
+} from '@tabler/icons-react';
 
 import { StatusBadge, type Tone } from '@/shared/ui/badges';
 import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
 import { PageHeader } from '@/shared/ui/page-header';
 import { TableCard } from '@/shared/ui/table-card';
+
+import { assignAgentStation, listStations, STATIONS_QUERY_KEY, type Station } from '@/features/stations/api';
+import { AgentStationModal } from '@/features/stations/components/station-modals';
 
 import {
   createCollector,
@@ -273,6 +284,15 @@ export function CollectorsPage() {
   const [editing, setEditing] = useState<CollectorWithTill | null>(null);
   const [handoverFor, setHandoverFor] = useState<CollectorWithTill | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [stationFor, setStationFor] = useState<CollectorWithTill | null>(null);
+
+  // Station de pointage de chaque agent, lue sur la liste des stations.
+  const stationsQuery = useQuery({ queryKey: STATIONS_QUERY_KEY, queryFn: listStations });
+  const stationByAgent = useMemo(() => {
+    const map = new Map<string, Station>();
+    for (const st of stationsQuery.data?.items ?? []) for (const a of st.agents) map.set(a.id, st);
+    return map;
+  }, [stationsQuery.data]);
 
   const summaryQuery = useQuery({ queryKey: ['collectors', 'summary'], queryFn: getCollectorsSummary });
   const listQuery = useQuery({ queryKey: ['collectors', 'list'], queryFn: listCollectors });
@@ -305,6 +325,20 @@ export function CollectorsPage() {
       notifications.show({ color: 'green', title: 'Agent mis à jour', message: 'Réglages enregistrés.' });
     },
     onError: (error) => notifications.show({ color: 'red', title: 'Mise à jour impossible', message: errorText(error) }),
+  });
+
+  const stationMutation = useMutation({
+    mutationFn: ({ id, stationId }: { id: string; stationId: string | null }) => assignAgentStation(id, stationId),
+    onSuccess: async ({ agent, station }) => {
+      setStationFor(null);
+      await queryClient.invalidateQueries({ queryKey: STATIONS_QUERY_KEY });
+      notifications.show({
+        color: 'green',
+        title: station ? 'Station enregistrée' : 'Affectation retirée',
+        message: station ? `${agent.name} pointera à ${station.name}.` : `${agent.name} n'a plus de station.`,
+      });
+    },
+    onError: (error) => notifications.show({ color: 'red', title: 'Affectation impossible', message: errorText(error) }),
   });
 
   const handoverMutation = useMutation({
@@ -446,6 +480,9 @@ export function CollectorsPage() {
                     <Text size="sm" c="dimmed">
                       {c.station ?? '—'}
                     </Text>
+                    <Text size="xs" c={stationByAgent.get(c.id) ? 'var(--fm-brand-text)' : 'dimmed'}>
+                      Pointage : {stationByAgent.get(c.id)?.name ?? 'aucune station'}
+                    </Text>
                   </Table.Td>
                   <Table.Td>
                     <TillCell c={c} />
@@ -501,6 +538,16 @@ export function CollectorsPage() {
                           Remise
                         </Button>
                       ) : null}
+                      <Tooltip label="Station de pointage">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          onClick={() => setStationFor(c)}
+                          aria-label="Station de pointage"
+                        >
+                          <IconMapPin size={18} />
+                        </ActionIcon>
+                      </Tooltip>
                       <Tooltip label="Détail">
                         <ActionIcon variant="subtle" color="gray" onClick={() => setDetailId(c.id)} aria-label="Détail">
                           <IconEye size={18} />
@@ -546,6 +593,13 @@ export function CollectorsPage() {
         onSubmit={(id, amount, note) => handoverMutation.mutate({ id, amount, note })}
       />
       <CollectorDrawer id={detailId} onClose={() => setDetailId(null)} />
+      <AgentStationModal
+        agent={stationFor ? { id: stationFor.id, name: `${stationFor.firstName} ${stationFor.lastName}` } : null}
+        currentStationId={stationFor ? stationByAgent.get(stationFor.id)?.id ?? null : null}
+        isSubmitting={stationMutation.isPending}
+        onClose={() => setStationFor(null)}
+        onSubmit={(stationId) => stationFor && stationMutation.mutate({ id: stationFor.id, stationId })}
+      />
     </Stack>
   );
 }
