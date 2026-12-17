@@ -6,6 +6,7 @@ import {
   Checkbox,
   Group,
   Modal,
+  MultiSelect,
   NumberInput,
   Select,
   Stack,
@@ -169,19 +170,20 @@ interface AssignAgentModalProps {
   stationByAgent: Map<string, Station>;
   isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: (agentId: string) => void;
+  onSubmit: (agentIds: string[]) => void;
 }
 
-/** Affecter un agent existant à une station. */
+/** Affecter un ou plusieurs agents existants à une station, en une fois. */
 export function AssignAgentModal({ station, stationByAgent, isSubmitting, onClose, onSubmit }: AssignAgentModalProps) {
-  const [agentId, setAgentId] = useState<string | null>(null);
+  const [agentIds, setAgentIds] = useState<string[]>([]);
   const agentsQuery = useQuery({ queryKey: ['collectors', 'list'], queryFn: listCollectors, enabled: Boolean(station) });
 
   useEffect(() => {
-    if (station) setAgentId(null);
+    if (station) setAgentIds([]);
   }, [station]);
 
-  const options = (agentsQuery.data ?? [])
+  const agents = agentsQuery.data ?? [];
+  const options = agents
     .filter((a) => a.status === 'active' && stationByAgent.get(a.id)?.id !== station?.id)
     .map((a) => {
       const current = stationByAgent.get(a.id);
@@ -190,32 +192,44 @@ export function AssignAgentModal({ station, stationByAgent, isSubmitting, onClos
         label: `${a.firstName} ${a.lastName} · ${roleLabels[a.role] ?? a.role}${current ? ` · ${current.name}` : ''}`,
       };
     });
-  const moving = agentId ? stationByAgent.get(agentId) : undefined;
+  const nameOf = (id: string) => {
+    const a = agents.find((x) => x.id === id);
+    return a ? `${a.firstName} ${a.lastName}` : id;
+  };
+  const moving = agentIds
+    .map((id) => ({ name: nameOf(id), from: stationByAgent.get(id) }))
+    .filter((m): m is { name: string; from: Station } => Boolean(m.from));
+  const count = agentIds.length;
 
   return (
-    <Modal opened={Boolean(station)} onClose={onClose} title={`Affecter un agent · ${station?.name ?? ''}`}>
+    <Modal opened={Boolean(station)} onClose={onClose} title={`Affecter des agents · ${station?.name ?? ''}`}>
       <Stack>
-        <Select
-          label="Agent"
-          placeholder={agentsQuery.isLoading ? 'Chargement…' : 'Rechercher un agent'}
+        <MultiSelect
+          label="Agents"
+          description="Choisissez un ou plusieurs agents, puis validez une seule fois."
+          placeholder={agentsQuery.isLoading ? 'Chargement…' : count ? 'Ajouter un autre agent' : 'Rechercher un agent'}
           searchable
+          clearable
+          hidePickedOptions
+          maxDropdownHeight={260}
           data={options}
-          value={agentId}
-          onChange={setAgentId}
+          value={agentIds}
+          onChange={setAgentIds}
           nothingFoundMessage="Aucun agent actif"
         />
         {agentsQuery.error ? <Alert color="red">Liste des agents indisponible.</Alert> : null}
-        {moving ? (
+        {moving.length ? (
           <Alert color="orange">
-            Cet agent est aujourd'hui affecté à {moving.name} ({moving.commune}). Il sera déplacé vers {station?.name}.
+            {moving.length === 1 ? 'Cet agent changera de station :' : 'Ces agents changeront de station :'}{' '}
+            {moving.map((m) => `${m.name} (aujourd'hui à ${m.from.name})`).join(', ')}. Ils pointeront à {station?.name}.
           </Alert>
         ) : null}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Annuler
           </Button>
-          <Button disabled={!agentId} loading={isSubmitting} onClick={() => agentId && onSubmit(agentId)}>
-            Affecter
+          <Button disabled={!count} loading={isSubmitting} onClick={() => count && onSubmit(agentIds)}>
+            {count > 1 ? `Affecter ${count} agents` : 'Affecter'}
           </Button>
         </Group>
       </Stack>

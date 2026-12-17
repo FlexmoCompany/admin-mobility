@@ -25,6 +25,7 @@ import { TableCard } from '@/shared/ui/table-card';
 
 import {
   assignAgentStation,
+  assignAgentsToStation,
   createStation,
   listStations,
   STATIONS_QUERY_KEY,
@@ -115,6 +116,31 @@ export function StationsPage() {
         title: station ? 'Agent affecté' : 'Affectation retirée',
         message: station ? `${agent.name} pointera à ${station.name}.` : `${agent.name} n'a plus de station.`,
       });
+    },
+    onError: (error) => notifications.show({ color: 'red', title: 'Affectation impossible', message: errorText(error) }),
+  });
+
+  const bulkAssignMutation = useMutation({
+    mutationFn: ({ agentIds, station }: { agentIds: string[]; station: Station }) =>
+      assignAgentsToStation(agentIds, station.id).then((result) => ({ ...result, station })),
+    onSuccess: async ({ assigned, failed, station }) => {
+      setAssignTo(null);
+      await refresh();
+      if (assigned.length) {
+        notifications.show({
+          color: 'green',
+          title: assigned.length > 1 ? `${assigned.length} agents affectés` : 'Agent affecté',
+          message: `${assigned.map((a) => a.name).join(', ')} pointeront à ${station.name}.`,
+        });
+      }
+      if (failed.length) {
+        notifications.show({
+          color: 'red',
+          autoClose: false,
+          title: failed.length > 1 ? `${failed.length} affectations impossibles` : 'Affectation impossible',
+          message: failed.map((f) => f.message).join(' · '),
+        });
+      }
     },
     onError: (error) => notifications.show({ color: 'red', title: 'Affectation impossible', message: errorText(error) }),
   });
@@ -319,9 +345,9 @@ export function StationsPage() {
       <AssignAgentModal
         station={assignTo}
         stationByAgent={stationByAgent}
-        isSubmitting={assignMutation.isPending}
+        isSubmitting={bulkAssignMutation.isPending}
         onClose={() => setAssignTo(null)}
-        onSubmit={(agentId) => assignTo && assignMutation.mutate({ agentId, stationId: assignTo.id })}
+        onSubmit={(agentIds) => assignTo && bulkAssignMutation.mutate({ agentIds, station: assignTo })}
       />
       <ConfirmModal
         opened={Boolean(removing)}
