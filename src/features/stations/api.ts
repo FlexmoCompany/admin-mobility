@@ -97,6 +97,29 @@ export const assignAgentStation = (agentId: string, stationId: string | null) =>
     body: { stationId },
   });
 
+export interface BulkAssignResult {
+  assigned: StationAgent[];
+  failed: { agentId: string; message: string }[];
+}
+
+/**
+ * Affecte plusieurs agents à la même station, un appel par agent (le serveur
+ * n'a qu'une route par agent). Les appels partent l'un après l'autre : un
+ * échec n'arrête pas les suivants, il est rendu dans `failed`.
+ */
+export const assignAgentsToStation = async (agentIds: string[], stationId: string): Promise<BulkAssignResult> => {
+  const result: BulkAssignResult = { assigned: [], failed: [] };
+  for (const agentId of agentIds) {
+    try {
+      const { agent } = await assignAgentStation(agentId, stationId);
+      result.assigned.push(agent);
+    } catch (error) {
+      result.failed.push({ agentId, message: error instanceof Error ? error.message : 'Affectation impossible.' });
+    }
+  }
+  return result;
+};
+
 export const getAttendance = (params: { date: string; stationId?: string | null; agentId?: string | null }) =>
   requestJson<AttendanceDay>('tiersService', '/admin/attendance', {
     query: { date: params.date, stationId: params.stationId, agentId: params.agentId },

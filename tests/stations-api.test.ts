@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { assignAgentStation, getAttendance, updateStation } from '@/features/stations/api';
+import { assignAgentStation, assignAgentsToStation, getAttendance, updateStation } from '@/features/stations/api';
 import { formatDistance, formatDuration, formatTime } from '@/features/stations/format';
 
 import { stubFetch } from './helpers/fetch-mock';
@@ -18,6 +18,19 @@ describe('stations et pointages (tiers-service)', () => {
     expect(stub.calls[0].method).toBe('PUT');
     expect(stub.calls[0].body).toEqual({ stationId: 's1' });
     expect(stub.calls[1].body).toEqual({ stationId: null });
+  });
+
+  test('affectation groupée : un PUT par agent, les échecs ne bloquent pas les suivants', async () => {
+    const stub = stubFetch({
+      '/admin/agents/a1/station': { json: { success: true, agent: { id: 'a1', name: 'Awa' }, station: {} } },
+      '/admin/agents/a2/station': { status: 404, json: { success: false, message: 'Agent introuvable' } },
+      '/admin/agents/a3/station': { json: { success: true, agent: { id: 'a3', name: 'Yao' }, station: {} } },
+    });
+    const result = await assignAgentsToStation(['a1', 'a2', 'a3'], 's1');
+    expect(stub.calls.map((c) => c.url.split('/admin/')[1])).toEqual(['agents/a1/station', 'agents/a2/station', 'agents/a3/station']);
+    expect(stub.calls.every((c) => c.method === 'PUT' && (c.body as { stationId: string }).stationId === 's1')).toBe(true);
+    expect(result.assigned.map((a) => a.name)).toEqual(['Awa', 'Yao']);
+    expect(result.failed).toEqual([{ agentId: 'a2', message: expect.stringContaining('introuvable') }]);
   });
 
   test('modification de station en PATCH', async () => {
