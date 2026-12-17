@@ -16,6 +16,9 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 import {
   IconAlertTriangle,
   IconArrowRight,
@@ -210,8 +213,28 @@ function FilterBar({
           w={180}
         />
       ) : null}
-      <TextInput type="date" aria-label="Du" value={filters.from} onChange={(e) => onChange({ from: e.currentTarget.value })} />
-      <TextInput type="date" aria-label="Au" value={filters.to} onChange={(e) => onChange({ to: e.currentTarget.value })} />
+      <DateInput
+        valueFormat="DD/MM/YYYY"
+        dateParser={parseFrDate}
+        clearable
+        w={160}
+        aria-label="Du"
+        placeholder="Du"
+        value={filters.from || null}
+        maxDate={filters.to || undefined}
+        onChange={(value) => onChange({ from: toIsoDay(value) })}
+      />
+      <DateInput
+        valueFormat="DD/MM/YYYY"
+        dateParser={parseFrDate}
+        clearable
+        w={160}
+        aria-label="Au"
+        placeholder="Au"
+        value={filters.to || null}
+        minDate={filters.from || undefined}
+        onChange={(value) => onChange({ to: toIsoDay(value) })}
+      />
     </Group>
   );
 }

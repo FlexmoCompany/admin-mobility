@@ -9,6 +9,9 @@ import {
   TextInput,
   Textarea,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 
 import type {
   CreateMaintenanceTaskPayload,
@@ -141,11 +144,12 @@ export function MaintenanceTaskModal({
           required
         />
         <Group grow>
-          <TextInput
-            type="date"
+          <DateInput
+            valueFormat="DD/MM/YYYY"
+            dateParser={parseFrDate}
             label="Échéance"
-            value={dueDate}
-            onChange={(event) => setDueDate(event.currentTarget.value)}
+            value={dueDate || null}
+            onChange={(value) => setDueDate(toIsoDay(value))}
             required
           />
           <Select

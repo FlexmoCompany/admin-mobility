@@ -11,6 +11,9 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 import { IconAlertTriangle, IconSearch } from '@tabler/icons-react';
 
 import { formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
@@ -229,21 +232,31 @@ export function FuelFinancePage() {
                 setPage(1);
               }}
             />
-            <TextInput
-              type="date"
+            <DateInput
+              valueFormat="DD/MM/YYYY"
+              dateParser={parseFrDate}
+              clearable
+              w={160}
               aria-label="Du"
-              value={startDate}
-              onChange={(event) => {
-                setStartDate(event.currentTarget.value);
+              placeholder="Du"
+              value={startDate || null}
+              maxDate={endDate || undefined}
+              onChange={(value) => {
+                setStartDate(toIsoDay(value));
                 setPage(1);
               }}
             />
-            <TextInput
-              type="date"
+            <DateInput
+              valueFormat="DD/MM/YYYY"
+              dateParser={parseFrDate}
+              clearable
+              w={160}
               aria-label="Au"
-              value={endDate}
-              onChange={(event) => {
-                setEndDate(event.currentTarget.value);
+              placeholder="Au"
+              value={endDate || null}
+              minDate={startDate || undefined}
+              onChange={(value) => {
+                setEndDate(toIsoDay(value));
                 setPage(1);
               }}
             />

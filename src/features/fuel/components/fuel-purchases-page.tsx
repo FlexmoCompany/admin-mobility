@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Anchor, Button, Grid, Select, Stack, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 import { IconSearch } from '@tabler/icons-react';
 
 import { formatDateTime, formatNumber, formatSignedXof, formatXof } from '@/shared/lib/format';
@@ -160,23 +163,27 @@ export function FuelPurchasesPage() {
                   w={170}
                   onChange={(value) => resetPage(() => setStatus((value as FuelPurchaseStatus | null) ?? ''))}
                 />
-                <TextInput
-                  type="date"
+                <DateInput
+                  valueFormat="DD/MM/YYYY"
+                  dateParser={parseFrDate}
+                  clearable
+                  w={160}
                   aria-label="Date de début"
-                  value={startDate}
-                  onChange={(event) => {
-                    const { value } = event.currentTarget;
-                    resetPage(() => setStartDate(value));
-                  }}
+                  placeholder="Début"
+                  value={startDate || null}
+                  maxDate={endDate || undefined}
+                  onChange={(value) => resetPage(() => setStartDate(toIsoDay(value)))}
                 />
-                <TextInput
-                  type="date"
+                <DateInput
+                  valueFormat="DD/MM/YYYY"
+                  dateParser={parseFrDate}
+                  clearable
+                  w={160}
                   aria-label="Date de fin"
-                  value={endDate}
-                  onChange={(event) => {
-                    const { value } = event.currentTarget;
-                    resetPage(() => setEndDate(value));
-                  }}
+                  placeholder="Fin"
+                  value={endDate || null}
+                  minDate={startDate || undefined}
+                  onChange={(value) => resetPage(() => setEndDate(toIsoDay(value)))}
                 />
               </>
             }

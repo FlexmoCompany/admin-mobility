@@ -1,19 +1,15 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
-  Drawer,
   Group,
-  Loader,
   Progress,
   Select,
-  SimpleGrid,
   Stack,
   Table,
-  Tabs,
   Text,
   TextInput,
   Tooltip,
@@ -39,7 +35,6 @@ import { AgentStationModal } from '@/features/stations/components/station-modals
 
 import {
   createCollector,
-  getCollector,
   getCollectorsSummary,
   isStandAgentRole,
   listCollectors,
@@ -52,21 +47,21 @@ import {
 import { CollectorFormModal, HandoverModal } from './collector-modals';
 import { DEFAULT_CEILING, dateTime, money, tillColor } from './format';
 
-const statusBadge: Record<string, { label: string; tone: Tone }> = {
+export const statusBadge: Record<string, { label: string; tone: Tone }> = {
   active: { label: 'Actif', tone: 'success' },
   suspended: { label: 'Suspendu', tone: 'error' },
   inactive: { label: 'Inactif', tone: 'neutral' },
 };
 
-const roleLabels: Record<string, string> = {
+export const roleLabels: Record<string, string> = {
   recruiter: 'Recruteur',
   collector: 'Collecteur',
   mixte: 'Mixte',
 };
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Action impossible.');
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Action impossible.');
 
-function GapBadge({ gap }: { gap: number }) {
+export function GapBadge({ gap }: { gap: number }) {
   if (gap === 0) {
     return (
       <StatusBadge tone="success">Équilibrée</StatusBadge>
@@ -104,186 +99,11 @@ function TillCell({ c }: { c: CollectorWithTill }) {
   );
 }
 
-/** Détail d'un collecteur : recharges espèces, remises à la patrouille, clôtures. */
-function CollectorDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const query = useQuery({
-    queryKey: ['collectors', 'detail', id],
-    queryFn: () => getCollector(id as string),
-    enabled: Boolean(id),
-  });
-  const d = query.data;
-
-  return (
-    <Drawer
-      opened={Boolean(id)}
-      onClose={onClose}
-      position="right"
-      size="xl"
-      title={
-        d
-          ? `${d.collector.firstName} ${d.collector.lastName} · ${d.collector.zoneName ?? d.collector.station ?? d.collector.role}`
-          : 'Agent'
-      }
-    >
-      {query.isLoading ? <Loader /> : null}
-      {query.error ? <Alert color="red">{errorText(query.error)}</Alert> : null}
-      {d ? (
-        <Stack>
-          <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            {d.till ? (
-              <>
-                <KpiCard label="En caisse" value={money(d.till.cashOnHand)} hint={`Plafond ${money(d.till.ceiling)}`} />
-                <KpiCard label="Encaissé (total)" value={money(d.till.totalCollected)} />
-                <KpiCard label="Remis à la patrouille" value={money(d.till.totalHandedOver)} />
-              </>
-            ) : (
-              <KpiCard label="Rôle" value={d.collector.role} />
-            )}
-            <KpiCard label="Chauffeurs inscrits" value={String(d.registeredDrivers)} />
-          </SimpleGrid>
-          <Text size="sm" c="dimmed">
-            Identifiant app : {d.collector.phoneNumber} · réf. {d.collector.reference} · dernière connexion{' '}
-            {dateTime(d.collector.lastLoginAt)}
-          </Text>
-          <Tabs defaultValue="recharges">
-            <Tabs.List>
-              <Tabs.Tab value="recharges">Recharges ({d.recharges.length})</Tabs.Tab>
-              <Tabs.Tab value="handovers">Remises ({d.handovers.length})</Tabs.Tab>
-              <Tabs.Tab value="closures">Clôtures ({d.closures.length})</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="recharges" pt="sm">
-              {d.recharges.length === 0 ? (
-                <Text c="dimmed">Aucune recharge espèces.</Text>
-              ) : (
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Date</Table.Th>
-                      <Table.Th>Chauffeur</Table.Th>
-                      <Table.Th>Montant</Table.Th>
-                      <Table.Th>Référence</Table.Th>
-                      <Table.Th>Reçu SMS</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {d.recharges.map((r) => (
-                      <Table.Tr key={r.id}>
-                        <Table.Td>{dateTime(r.createdAt)}</Table.Td>
-                        <Table.Td>
-                          <Text size="sm" fw={600}>
-                            {r.driverName ?? '—'}
-                          </Text>
-                          <Text size="xs" c="dimmed">
-                            {r.driverPhone}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="sm" fw={700}>
-                            {money(r.amount)}
-                          </Text>
-                          {r.bonusAmount ? (
-                            <Text size="xs" c="green">
-                              + {money(r.bonusAmount)} bonus
-                            </Text>
-                          ) : null}
-                          {r.status === 'cancelled' ? (
-                            <Badge color="red" variant="light" size="xs">
-                              Annulée
-                            </Badge>
-                          ) : null}
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="xs" ff="monospace">
-                            {r.reference}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td>
-                          <Badge
-                            variant="light"
-                            color={r.receiptSms === 'sent' ? 'green' : r.receiptSms === 'failed' ? 'red' : 'gray'}
-                          >
-                            {r.receiptSms === 'sent' ? 'Envoyé' : r.receiptSms === 'failed' ? 'Échec' : 'Inactif'}
-                          </Badge>
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              )}
-            </Tabs.Panel>
-            <Tabs.Panel value="handovers" pt="sm">
-              {d.handovers.length === 0 ? (
-                <Text c="dimmed">Aucune remise à la patrouille.</Text>
-              ) : (
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Date</Table.Th>
-                      <Table.Th>Montant</Table.Th>
-                      <Table.Th>Caisse avant → après</Table.Th>
-                      <Table.Th>Enregistrée par</Table.Th>
-                      <Table.Th>Note</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {d.handovers.map((h) => (
-                      <Table.Tr key={h._id}>
-                        <Table.Td>{dateTime(h.createdAt)}</Table.Td>
-                        <Table.Td fw={700}>{money(h.amount)}</Table.Td>
-                        <Table.Td>
-                          {money(h.cashBefore)} → {money(h.cashAfter)}
-                        </Table.Td>
-                        <Table.Td>{h.receivedBy?.name ?? '—'}</Table.Td>
-                        <Table.Td>{h.note ?? '—'}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              )}
-            </Tabs.Panel>
-            <Tabs.Panel value="closures" pt="sm">
-              {d.closures.length === 0 ? (
-                <Text c="dimmed">Aucune clôture de journée.</Text>
-              ) : (
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Date</Table.Th>
-                      <Table.Th>Compté</Table.Th>
-                      <Table.Th>Attendu</Table.Th>
-                      <Table.Th>Écart</Table.Th>
-                      <Table.Th>Remarque</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {d.closures.map((c) => (
-                      <Table.Tr key={c._id}>
-                        <Table.Td>{dateTime(c.createdAt)}</Table.Td>
-                        <Table.Td>{money(c.declared)}</Table.Td>
-                        <Table.Td>{money(c.expected)}</Table.Td>
-                        <Table.Td>
-                          <GapBadge gap={c.gap} />
-                        </Table.Td>
-                        <Table.Td>{c.note ?? '—'}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              )}
-            </Tabs.Panel>
-          </Tabs>
-        </Stack>
-      ) : null}
-    </Drawer>
-  );
-}
-
 export function CollectorsPage() {
   const queryClient = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CollectorWithTill | null>(null);
   const [handoverFor, setHandoverFor] = useState<CollectorWithTill | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(null);
   const [stationFor, setStationFor] = useState<CollectorWithTill | null>(null);
 
   // Station de pointage de chaque agent, lue sur la liste des stations.
@@ -466,7 +286,7 @@ export function CollectorsPage() {
               return (
                 <Table.Tr key={c.id}>
                   <Table.Td>
-                    <Text size="md" fw={500}>
+                    <Text size="md" fw={500} component={Link} to={`/collectors/${c.id}`} td="none" c="inherit">
                       {c.firstName} {c.lastName}
                     </Text>
                     <Text size="sm" c="dimmed">
@@ -549,7 +369,7 @@ export function CollectorsPage() {
                         </ActionIcon>
                       </Tooltip>
                       <Tooltip label="Détail">
-                        <ActionIcon variant="subtle" color="gray" onClick={() => setDetailId(c.id)} aria-label="Détail">
+                        <ActionIcon variant="subtle" color="gray" component={Link} to={`/collectors/${c.id}`} aria-label="Détail">
                           <IconEye size={18} />
                         </ActionIcon>
                       </Tooltip>
@@ -592,7 +412,6 @@ export function CollectorsPage() {
         onClose={() => setHandoverFor(null)}
         onSubmit={(id, amount, note) => handoverMutation.mutate({ id, amount, note })}
       />
-      <CollectorDrawer id={detailId} onClose={() => setDetailId(null)} />
       <AgentStationModal
         agent={stationFor ? { id: stationFor.id, name: `${stationFor.firstName} ${stationFor.lastName}` } : null}
         currentStationId={stationFor ? stationByAgent.get(stationFor.id)?.id ?? null : null}
