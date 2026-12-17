@@ -49,6 +49,7 @@ import {
   updateDriverFuelCard,
   updateDriverStatus,
 } from '../api/drivers-api';
+import { DriverFleetCardSection } from './driver-fleet-card-section';
 import { DriverFormModal } from './driver-form-modal';
 import {
   labelVehicleType,
@@ -712,6 +713,8 @@ export function DriverDetailPage() {
                 ) : null}
               </Stack>
             </SectionCard>
+
+            <DriverFleetCardSection driverId={driverId} />
 
             <Card padding={0}>
               <Tabs defaultValue="pleins">

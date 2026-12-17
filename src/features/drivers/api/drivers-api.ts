@@ -4,6 +4,7 @@ import type {
   CreateDriverPayload,
   DriverDetailedDataResponse,
   DriverDetailResponse,
+  DriverFleetCardResponse,
   DriverMutationResponse,
   DriverStatsResponse,
   DriversListResponse,
@@ -124,5 +125,11 @@ export function syncFuelCardBalance(driverId: string) {
 export function resetDriverPin(driverId: string) {
   return requestJson<DriverMutationResponse>('tiersService', `/admin/driver/${driverId}/reset-pin`, {
     method: 'POST',
+  });
+}
+
+export function getDriverFleetCard(driverId: string) {
+  return requestJson<DriverFleetCardResponse>('tiersService', `/admin/driver/${driverId}/fleet-card`, {
+    method: 'GET',
   });
 }
