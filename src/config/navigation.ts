@@ -4,10 +4,12 @@ import {
   ArrowLeftRight,
   AlertTriangle,
   Building2,
+  Clock,
   Car,
   CreditCard,
   FlaskConical,
   Fuel,
+  MapPin,
   LayoutDashboard,
   Megaphone,
   Package,
@@ -29,6 +31,8 @@ export type AppRouteKey =
   | 'fuel-finance'
   | 'recharges-allocations'
   | 'collectors'
+  | 'stations'
+  | 'attendance'
   | 'treasury'
   | 'incidents'
   | 'announcements'
@@ -132,6 +136,22 @@ export const INTERNAL_NAV_ITEMS: NavItem[] = [
     href: '/collectors',
     description: 'Recruteurs, collecteurs, mixtes et caisses stand',
     icon: Store,
+  },
+  {
+    key: 'stations',
+    section: 'finance',
+    label: 'Stations',
+    href: '/stations',
+    description: 'Stations TotalEnergies et affectation des agents',
+    icon: MapPin,
+  },
+  {
+    key: 'attendance',
+    section: 'finance',
+    label: 'Pointages',
+    href: '/attendance',
+    description: 'Arrivées, pauses et départs des agents en station',
+    icon: Clock,
   },
   {
     key: 'penalties',
