@@ -336,7 +336,7 @@ function ReferralTab() {
 function WelcomeTab() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['mobility-config'], queryFn: getMobilityConfig });
-  const [amount, setAmount] = useState<number | string>(1500);
+  const [amount, setAmount] = useState<number | string>(2000);
   const [cap, setCap] = useState<number | string>(4000);
 
   useEffect(() => {

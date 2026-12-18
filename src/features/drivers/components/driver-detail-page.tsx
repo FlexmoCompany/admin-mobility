@@ -29,7 +29,7 @@ import {
 } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 
-import { formatDate, formatNumber, formatXof } from '@/shared/lib/format';
+import { formatDate, formatDateTime, formatNumber, formatXof } from '@/shared/lib/format';
 import { StatusBadge, type Tone } from '@/shared/ui/badges';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -804,7 +804,7 @@ export function DriverDetailPage() {
                     ),
                   },
                   { label: 'Type de véhicule', value: labelVehicleType(driver.vehicleType) },
-                  { label: 'Inscription', value: formatDate(driver.createdAt) },
+                  { label: 'Inscription', value: formatDateTime(driver.createdAt) },
                 ]}
               />
             </SectionCard>

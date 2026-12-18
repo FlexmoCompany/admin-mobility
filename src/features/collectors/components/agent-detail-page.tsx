@@ -15,6 +15,8 @@ import { PageHeader } from '@/shared/ui/page-header';
 import { InfoList, SectionCard } from '@/shared/ui/section-card';
 import { TableCard } from '@/shared/ui/table-card';
 
+import { listStations, STATIONS_QUERY_KEY } from '@/features/stations/api';
+
 import {
   getCollector,
   getCollectorRecords,
@@ -295,6 +297,10 @@ export function AgentDetailPage() {
     onError: (error) => notifications.show({ color: 'red', title: 'Remise impossible', message: errorText(error) }),
   });
 
+  // Station de pointage de l'agent, lue sur la liste des stations (comme la page Agents).
+  const stationsQuery = useQuery({ queryKey: STATIONS_QUERY_KEY, queryFn: listStations });
+  const pointageStation = stationsQuery.data?.items.find((st) => st.agents.some((ag) => ag.id === agentId));
+
   const d = query.data;
   if (query.isLoading) {
     return (
@@ -363,6 +369,10 @@ export function AgentDetailPage() {
             { label: 'Profil', value: roleLabels[c.role] ?? c.role },
             { label: 'Zone', value: c.zoneName ?? 'Non rattaché' },
             { label: 'Stand', value: c.station ?? '—' },
+            {
+              label: 'Station de pointage',
+              value: pointageStation ? `${pointageStation.name} · ${pointageStation.commune}` : 'Aucune station',
+            },
             ...(stand ? [{ label: 'Plafond de caisse', value: money(c.cashCeilingXof ?? DEFAULT_CEILING) }] : []),
             { label: 'Dernière connexion', value: dateTime(c.lastLoginAt) },
             { label: 'Créé le', value: dateTime(c.createdAt) },
