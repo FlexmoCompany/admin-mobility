@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Card, Group, Image, Modal, Select, Stack, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Avatar, Card, Group, Image, Modal, Select, Stack, Table, Text, UnstyledButton } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+
+import { parseFrDate, toIsoDay } from '@/shared/lib/date-input';
 
 import { StatusBadge, type Tone } from '@/shared/ui/badges';
 import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
@@ -106,12 +109,14 @@ export function AttendancePage() {
 
       <Card padding="md">
         <Group gap="sm">
-          <TextInput
-            type="date"
+          <DateInput
+            valueFormat="DD/MM/YYYY"
+            dateParser={parseFrDate}
             aria-label="Jour"
+            placeholder="Jour"
             value={date}
-            max={todayAbidjan()}
-            onChange={(e) => setDate(e.currentTarget.value || todayAbidjan())}
+            maxDate={todayAbidjan()}
+            onChange={(value) => setDate(toIsoDay(value) || todayAbidjan())}
             w={180}
           />
           <Select
