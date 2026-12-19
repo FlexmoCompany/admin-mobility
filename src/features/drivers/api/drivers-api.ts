@@ -92,26 +92,6 @@ export function updateDriverFuelCard(driverId: string, fuelCardStatus: FuelCardS
   );
 }
 
-export function triggerFuelCardCreation(driverId: string) {
-  return requestJson<DriverMutationResponse>(
-    'tiersService',
-    `/admin/driver/${driverId}/fuel-card/create`,
-    {
-      method: 'POST',
-    }
-  );
-}
-
-export function retryFuelCardCreation(driverId: string) {
-  return requestJson<DriverMutationResponse>(
-    'tiersService',
-    `/admin/driver/${driverId}/fuel-card/retry`,
-    {
-      method: 'POST',
-    }
-  );
-}
-
 export function syncFuelCardBalance(driverId: string) {
   return requestJson<DriverMutationResponse>(
     'tiersService',
