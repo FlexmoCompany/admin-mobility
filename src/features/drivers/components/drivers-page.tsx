@@ -24,7 +24,7 @@ import {
   IconUserOff,
 } from '@tabler/icons-react';
 
-import { formatDate, formatNumber } from '@/shared/lib/format';
+import { formatDateTime, formatNumber } from '@/shared/lib/format';
 import { StatusBadge, type Tone } from '@/shared/ui/badges';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
@@ -539,7 +539,7 @@ export function DriversPage() {
                   <Table.Td>
                     <StatusBadge tone={toneByStatus[driverStatus]}>{labelByStatus[driverStatus]}</StatusBadge>
                   </Table.Td>
-                  <Table.Td>{formatDate(driver.createdAt)}</Table.Td>
+                  <Table.Td>{formatDateTime(driver.createdAt)}</Table.Td>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap" justify="flex-end">
                       <Button size="xs" variant="default" onClick={() => navigate(`/drivers/${driver._id}`)}>

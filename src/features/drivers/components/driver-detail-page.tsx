@@ -24,7 +24,6 @@ import {
   IconEdit,
   IconKey,
   IconRefresh,
-  IconReload,
   IconTrash,
 } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
@@ -42,9 +41,7 @@ import {
   getDriverById,
   getDriverDetailedData,
   resetDriverPin,
-  retryFuelCardCreation,
   syncFuelCardBalance,
-  triggerFuelCardCreation,
   updateDriver,
   updateDriverFuelCard,
   updateDriverStatus,
@@ -57,7 +54,6 @@ import {
   type DriverRecord,
   type DriverStatus,
   type DriverVehicle,
-  type FuelCardCreationStatus,
   type FuelCardStatus,
   type UpdateDriverPayload,
 } from '../types';
@@ -80,30 +76,6 @@ const labelByStatus: Record<DriverStatus, string> = {
   active: 'Actif',
   inactive: 'Inactif',
   suspended: 'Suspendu',
-};
-
-const toneByCreationStatus: Record<FuelCardCreationStatus, Tone> = {
-  idle: 'neutral',
-  queued: 'warning',
-  processing: 'info',
-  success: 'success',
-  failed: 'error',
-};
-
-const formatFuelCardCreationStatus = (value?: FuelCardCreationStatus) => {
-  switch (value) {
-    case 'queued':
-      return 'En file';
-    case 'processing':
-      return 'En cours';
-    case 'success':
-      return 'Créée';
-    case 'failed':
-      return 'Échec';
-    case 'idle':
-    default:
-      return 'En attente';
-  }
 };
 
 const buildDriverName = (driver?: DriverRecord | null) =>
@@ -420,58 +392,6 @@ export function DriverDetailPage() {
     },
   });
 
-  const triggerCreationMutation = useMutation({
-    mutationFn: async () => {
-      const response = await triggerFuelCardCreation(driverId);
-      if (!response.success) {
-        throw new Error(response.message || 'Demande création carte TE impossible.');
-      }
-      return response;
-    },
-    onSuccess: (response) => {
-      notifications.show({
-        color: 'green',
-        title: 'Création carte carburant demandée',
-        message: response.message || 'Une demande de création a été mise en file.',
-      });
-      refreshDriver();
-    },
-    onError: (error) => {
-      notifications.show({
-        color: 'red',
-        title: 'Action impossible',
-        message:
-          error instanceof Error ? error.message : 'La création de la carte n’a pas pu être demandée.',
-      });
-    },
-  });
-
-  const retryCreationMutation = useMutation({
-    mutationFn: async () => {
-      const response = await retryFuelCardCreation(driverId);
-      if (!response.success) {
-        throw new Error(response.message || 'Relance création carte TE impossible.');
-      }
-      return response;
-    },
-    onSuccess: (response) => {
-      notifications.show({
-        color: 'green',
-        title: 'Relance carte carburant demandée',
-        message: response.message || 'Une nouvelle tentative de création a été mise en file.',
-      });
-      refreshDriver();
-    },
-    onError: (error) => {
-      notifications.show({
-        color: 'red',
-        title: 'Action impossible',
-        message:
-          error instanceof Error ? error.message : 'La relance de la carte n’a pas pu être demandée.',
-      });
-    },
-  });
-
   const syncBalanceMutation = useMutation({
     mutationFn: async () => {
       const response = await syncFuelCardBalance(driverId);
@@ -502,9 +422,6 @@ export function DriverDetailPage() {
   const detailedData = detailedDataQuery.data;
   const currentFuelCardStatus: FuelCardStatus =
     detailedData?.fuelCardStatus || driver?.fuelCardStatus || driver?.fuelCard?.status || 'inactive';
-  const currentCreationStatus: FuelCardCreationStatus =
-    driver?.fuelCard?.creationStatus ??
-    (driver?.fuelCard?.status === 'active' ? 'success' : 'idle');
   const nextDriverStatus: DriverStatus = driver?.status === 'suspended' ? 'active' : 'suspended';
   const nextFuelCardStatus: FuelCardStatus = currentFuelCardStatus === 'active' ? 'inactive' : 'active';
   const actionCopy = describeAction(detailAction);
@@ -513,11 +430,7 @@ export function DriverDetailPage() {
     statusMutation.isPending ||
     fuelCardMutation.isPending ||
     resetPinMutation.isPending ||
-    triggerCreationMutation.isPending ||
-    retryCreationMutation.isPending ||
     syncBalanceMutation.isPending;
-  const canRetryCreation = currentCreationStatus === 'failed';
-  const canTriggerCreation = currentCreationStatus === 'idle' || currentCreationStatus === 'failed';
   const canSyncBalance = currentFuelCardStatus === 'active';
 
   const assignedProducts = useMemo(() => driver?.assignedProducts ?? [], [driver?.assignedProducts]);
@@ -654,26 +567,6 @@ export function DriverDetailPage() {
                       </Button>
                     </Tooltip>
                   ) : null}
-                  {canRetryCreation ? (
-                    <Button
-                      color="orange"
-                      leftSection={<IconReload size={16} />}
-                      onClick={() => retryCreationMutation.mutateAsync()}
-                      loading={retryCreationMutation.isPending}
-                      disabled={isWorking && !retryCreationMutation.isPending}
-                    >
-                      Relancer la création
-                    </Button>
-                  ) : canTriggerCreation ? (
-                    <Button
-                      leftSection={<IconCreditCard size={16} />}
-                      onClick={() => triggerCreationMutation.mutateAsync()}
-                      loading={triggerCreationMutation.isPending}
-                      disabled={isWorking && !triggerCreationMutation.isPending}
-                    >
-                      Créer la carte
-                    </Button>
-                  ) : null}
                 </Group>
               }
             >
@@ -687,22 +580,6 @@ export function DriverDetailPage() {
               <Stack gap="xs" mt="md" pt="md" style={{ borderTop: '1px solid var(--fm-border)' }}>
                 <InfoList
                   rows={[
-                    {
-                      label: 'Création chez TotalEnergies',
-                      value: (
-                        <Group gap="xs" justify="flex-end">
-                          {driver.fuelCard?.attempts ? (
-                            <Text span size="xs" c="dimmed">
-                              {driver.fuelCard.attempts} tentative(s)
-                              {driver.fuelCard.lastAttemptAt ? ` · ${formatDate(driver.fuelCard.lastAttemptAt)}` : ''}
-                            </Text>
-                          ) : null}
-                          <StatusBadge tone={toneByCreationStatus[currentCreationStatus]}>
-                            {formatFuelCardCreationStatus(currentCreationStatus)}
-                          </StatusBadge>
-                        </Group>
-                      ),
-                    },
                     ...(driver.fuelCard?.externalReference
                       ? [{ label: 'Référence TotalEnergies', value: driver.fuelCard.externalReference }]
                       : []),
