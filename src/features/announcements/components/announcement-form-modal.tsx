@@ -23,7 +23,7 @@ import {
   CTA_ROUTES,
   KIND_LABELS,
   type Announcement,
-  type AnnouncementAudience,
+  type DriverAudience,
   type AnnouncementInput,
   type AnnouncementKind,
 } from '../api';
@@ -70,7 +70,7 @@ export function AnnouncementFormModal({
   const [ctaLabel, setCtaLabel] = useState('');
   const [ctaRoute, setCtaRoute] = useState<string | null>(null);
   const [ctaUrl, setCtaUrl] = useState('');
-  const [audience, setAudience] = useState<AnnouncementAudience>('all');
+  const [audience, setAudience] = useState<DriverAudience>('all');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
 
@@ -84,7 +84,7 @@ export function AnnouncementFormModal({
     setCtaLabel(a?.ctaLabel ?? '');
     setCtaRoute(a?.ctaRoute ?? null);
     setCtaUrl(a?.ctaUrl ?? '');
-    setAudience(a?.audience ?? 'all');
+    setAudience((a?.audience as DriverAudience | undefined) ?? 'all');
     setStartsAt(toLocalInput(a?.startsAt));
     setEndsAt(toLocalInput(a?.endsAt));
   }, [opened, announcement]);
@@ -203,12 +203,12 @@ export function AnnouncementFormModal({
 
             <Select
               label="Audience"
-              data={(Object.keys(AUDIENCE_LABELS) as AnnouncementAudience[]).map((value) => ({
+              data={(Object.keys(AUDIENCE_LABELS) as DriverAudience[]).map((value) => ({
                 value,
                 label: AUDIENCE_LABELS[value],
               }))}
               value={audience}
-              onChange={(v) => v && setAudience(v as AnnouncementAudience)}
+              onChange={(v) => v && setAudience(v as DriverAudience)}
               allowDeselect={false}
             />
             <Group grow align="flex-start">
