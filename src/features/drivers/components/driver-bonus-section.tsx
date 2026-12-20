@@ -95,7 +95,7 @@ export function DriverBonusSection({ driverId, driverName }: { driverId: string;
   return (
     <SectionCard
       title="Bonus carburant"
-      description="Bonus du mois gardé dans la jauge du conducteur, reversé sur sa carte à l’objectif."
+      description="Bonus gardé dans la jauge du conducteur. Dès l’objectif, il peut être reversé sur sa carte ; sinon il part le 1er du mois suivant."
       action={
         <Button
           leftSection={<IconGift size={16} />}
