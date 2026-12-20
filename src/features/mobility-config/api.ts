@@ -21,8 +21,37 @@ export interface MobilityConfig {
   referral: { reward: number; cap: number };
   welcome: { amount: number; cap: number };
   agent: { dailyBase: number; dailyQuota: number; extraPerDriver: number };
+  /** Absent tant que le backend du fonds TotalEnergies n'est pas déployé. */
+  treasury?: TeTreasurySettings;
   updatedAt: string | null;
   updatedBy: string | null;
+}
+
+/** Réglages de surveillance du fonds prépayé TotalEnergies (F CFA entiers). */
+export interface TeTreasurySettings {
+  floorAmount: number;
+  /** 0 = désactivé. */
+  referenceAmount: number;
+  lowPct: number;
+  delayMinutes: number;
+  alertPhones: string[];
+}
+
+export interface TeTreasury {
+  balance: number | null;
+  readAt: string | null;
+  readError: string | null;
+  threshold: number;
+  low: boolean;
+  unreadable: boolean;
+  mode: 'instant' | 'delayed';
+  delayMinutes: number;
+  settings: TeTreasurySettings;
+}
+
+export interface TeTreasuryResponse {
+  success: boolean;
+  treasury: TeTreasury;
 }
 
 export interface TierTransitionRow {
@@ -113,6 +142,29 @@ export function putAgentConfig(body: MobilityConfig['agent']) {
     '/admin/mobility-config/agent',
     { method: 'PUT', body }
   );
+}
+
+export function putTreasuryConfig(body: TeTreasurySettings) {
+  return requestJson<{ success: boolean; config: MobilityConfig }>(
+    'tiersService',
+    '/admin/mobility-config/treasury',
+    { method: 'PUT', body }
+  );
+}
+
+/** État du fonds TotalEnergies (solde, seuil, mode des recharges). */
+export function getTeTreasury() {
+  return requestJson<TeTreasuryResponse>('tiersService', '/admin/te-treasury');
+}
+
+/**
+ * Relit le solde chez TotalEnergies. 429 si relu il y a moins de 60 s ;
+ * 502 si TotalEnergies est illisible (la réponse porte quand même `treasury`).
+ */
+export function refreshTeTreasury() {
+  return requestJson<TeTreasuryResponse>('tiersService', '/admin/te-treasury/refresh', {
+    method: 'POST',
+  });
 }
 
 export function listTierTransitions(params: { limit?: number; skip?: number } = {}) {
