@@ -147,11 +147,15 @@ export const CTA_ROUTES: { value: string; label: string }[] = [
 /** Chemins de l'app agent (FlexMo Agent) ouvrables par le bouton d'une nouveauté. */
 export const AGENT_CTA_ROUTES: { value: string; label: string }[] = [
   { value: '/', label: 'Accueil' },
-  { value: '/stand', label: 'Mon stand' },
+  { value: '/stand', label: 'Mon stand (caisse)' },
+  { value: '/stand/search', label: 'Stand : chercher un chauffeur' },
   { value: '/drivers', label: 'Mes chauffeurs' },
+  { value: '/drivers/new', label: 'Inscrire un chauffeur' },
   { value: '/alerts', label: 'Alertes' },
   { value: '/pointage', label: 'Pointage' },
   { value: '/profile', label: 'Profil' },
+  { value: '/earnings', label: 'Mes gains' },
+  { value: '/competition', label: 'Compétition' },
 ];
 
 export const ctaRoutesFor = (app: AnnouncementApp) => (app === 'agent' ? AGENT_CTA_ROUTES : CTA_ROUTES);
