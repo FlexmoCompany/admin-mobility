@@ -37,7 +37,6 @@ export function TeTreasuryTab() {
   const [floor, setFloor] = useState<number | string>(TREASURY_DEFAULTS.floorAmount);
   const [reference, setReference] = useState<number | string>(TREASURY_DEFAULTS.referenceAmount);
   const [lowPct, setLowPct] = useState<number | string>(TREASURY_DEFAULTS.lowPct);
-  const [delay, setDelay] = useState<number | string>(TREASURY_DEFAULTS.delayMinutes);
   const [phones, setPhones] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -49,7 +48,6 @@ export function TeTreasuryTab() {
     setFloor(s.floorAmount);
     setReference(s.referenceAmount);
     setLowPct(s.lowPct);
-    setDelay(s.delayMinutes);
     setPhones([...(s.alertPhones ?? [])]);
   };
 
@@ -91,7 +89,8 @@ export function TeTreasuryTab() {
         floorAmount: Number(floor),
         referenceAmount: Number(reference),
         lowPct: Number(lowPct),
-        delayMinutes: Number(delay),
+        // Plus de délai : les recharges sont toujours instantanées. Champ gardé pour l'API.
+        delayMinutes: 0,
         alertPhones: parsedPhones.phones,
       }),
     onSuccess: () => {
@@ -108,19 +107,17 @@ export function TeTreasuryTab() {
     parsedPhones.invalid.length > 0 ||
     Number(floor) < 0 ||
     Number(reference) < 0 ||
-    Number(delay) < 0 ||
     pct < 0 ||
     pct > 100;
 
-  const delayed = treasury?.mode === 'delayed';
   const lowTone = treasury?.low ? 'error' : treasury?.unreadable ? 'warning' : 'success';
 
   return (
     <Stack gap="lg">
       <Alert color="blue" title="Fonds prépayé chez TotalEnergies">
-        Argent versé à TotalEnergies et pas encore alloué aux cartes. Sous le seuil, ou si le solde est
-        illisible, les recharges des chauffeurs repassent avec un délai et l’équipe est alertée (e-mail,
-        SMS et bandeau dans l’admin).
+        Argent versé à TotalEnergies et pas encore alloué aux cartes. Les recharges sont toujours
+        instantanées (chauffeur, agent, back-office). Sous le seuil, ou si le solde est illisible,
+        l’équipe est alertée (e-mail, SMS et bandeau dans l’admin) pour réapprovisionner le compte.
       </Alert>
 
       <SectionCard
@@ -148,13 +145,13 @@ export function TeTreasuryTab() {
           <Stack gap="md">
             <Group gap="xs">
               {treasury ? (
-                <StatusBadge tone={delayed ? (treasury.low ? 'error' : 'warning') : 'success'} size="lg">
-                  {delayed ? `Recharges retardées de ${treasury.delayMinutes} min` : 'Recharges instantanées'}
+                <StatusBadge tone={treasury.low ? 'error' : 'success'} size="lg">
+                  {treasury.low ? 'Fonds sous le seuil' : 'Fonds au-dessus du seuil'}
                 </StatusBadge>
               ) : null}
               {treasury?.unreadable ? <StatusBadge tone="warning">Solde illisible</StatusBadge> : null}
             </Group>
-            <KpiGrid>
+            <KpiGrid cols={3}>
               <KpiCard
                 label="Solde actuel"
                 value={treasuryQuery.isLoading ? '…' : formatXof(treasury?.balance)}
@@ -162,10 +159,6 @@ export function TeTreasuryTab() {
               />
               <KpiCard label="Dernière lecture" value={formatDateTime(treasury?.readAt)} />
               <KpiCard label="Seuil en vigueur" value={formatXof(treasury?.threshold)} />
-              <KpiCard
-                label="Délai quand le fonds est bas"
-                value={treasury ? `${treasury.settings?.delayMinutes ?? treasury.delayMinutes} min` : '—'}
-              />
             </KpiGrid>
             {treasury?.readError ? (
               <Text size="sm" c="var(--fm-warning-text)">
@@ -206,14 +199,6 @@ export function TeTreasuryTab() {
               value={lowPct}
               onChange={setLowPct}
               error={pct < 0 || pct > 100 ? 'Entre 0 et 100 %' : null}
-            />
-            <NumberInput
-              label="Délai quand le fonds est bas (min)"
-              description="Délai appliqué aux recharges des chauffeurs"
-              min={0}
-              allowDecimal={false}
-              value={delay}
-              onChange={setDelay}
             />
           </SimpleGrid>
           <TagsInput
@@ -272,7 +257,6 @@ export function TeTreasuryTab() {
           },
           { label: 'Pourcentage d’alerte', value: `${Number(lowPct)} %` },
           { label: 'Seuil calculé', value: formatXof(threshold) },
-          { label: 'Délai quand le fonds est bas', value: `${Number(delay)} min` },
           {
             label: 'Numéros SMS',
             value: parsedPhones.phones.length ? parsedPhones.phones.join(', ') : 'Aucun',
