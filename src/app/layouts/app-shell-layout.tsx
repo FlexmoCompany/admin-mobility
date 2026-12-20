@@ -8,6 +8,7 @@ import { IconSearch } from '@tabler/icons-react';
 import { useUiStore } from '@/app/store/ui-store';
 import { INTERNAL_NAV_ITEMS } from '@/config/navigation';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { TeTreasuryBanner } from '@/features/mobility-config/components/te-treasury-banner';
 import { GlobalSearch } from '@/features/navigation/components/global-search';
 import { Sidebar } from '@/features/navigation/components/sidebar';
 import { PAGE_HEADER_SLOT } from '@/shared/ui/page-header';
@@ -86,6 +87,8 @@ export function AppShellLayout() {
       <GlobalSearch items={visibleNavItems} isSuperadmin={operator?.role === 'superadmin'} />
 
       <AppShell.Main className="admin-main">
+        {/* Fonds TotalEnergies bas ou illisible : visible sur toutes les pages. */}
+        <TeTreasuryBanner showSettingsLink={operator?.role === 'superadmin'} />
         <Outlet />
       </AppShell.Main>
     </AppShell>

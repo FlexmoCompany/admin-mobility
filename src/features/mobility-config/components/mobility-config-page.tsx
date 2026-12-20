@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, Button, Grid, Group, NumberInput, SimpleGrid, Stack, Table, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -23,6 +23,9 @@ import {
   putWelcomeConfig,
   type MobilityTier,
 } from '../api';
+import { TeTreasuryTab } from './te-treasury-tab';
+
+const TABS = ['cashback', 'referral', 'welcome', 'agent', 'treasury', 'journal'] as const;
 
 function toastOk(msg: string) {
   notifications.show({ message: msg, color: 'green' });
@@ -520,19 +523,29 @@ function JournalTab() {
 }
 
 export function MobilityConfigPage() {
+  // `?tab=treasury` : lien direct depuis le bandeau du fonds TotalEnergies.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const tab = TABS.find((t) => t === requested) ?? 'cashback';
+  const changeTab = (value: string | null) => {
+    if (!value) return;
+    setSearchParams(value === 'cashback' ? {} : { tab: value }, { replace: true });
+  };
+
   return (
     <Stack gap="lg">
       <PageHeader title="Config Mobility" context="Règles de calcul" superadmin />
       <Text c="dimmed" size="sm">
-        Cashback, parrainage et bienvenue : publication de versions, le passé reste figé. Agents :
-        configuration hors grand livre.
+        Cashback, parrainage et bienvenue : publication de versions, le passé reste figé. Agents et
+        fonds TotalEnergies : configuration hors grand livre.
       </Text>
-      <Tabs defaultValue="cashback">
+      <Tabs value={tab} onChange={changeTab}>
         <Tabs.List>
           <Tabs.Tab value="cashback">Cashback et paliers</Tabs.Tab>
           <Tabs.Tab value="referral">Parrainage</Tabs.Tab>
           <Tabs.Tab value="welcome">Bienvenue</Tabs.Tab>
           <Tabs.Tab value="agent">Agents</Tabs.Tab>
+          <Tabs.Tab value="treasury">Fonds TotalEnergies</Tabs.Tab>
           <Tabs.Tab value="journal">Journal des paliers</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="cashback" pt="lg">
@@ -546,6 +559,9 @@ export function MobilityConfigPage() {
         </Tabs.Panel>
         <Tabs.Panel value="agent" pt="lg">
           <AgentTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="treasury" pt="lg">
+          <TeTreasuryTab />
         </Tabs.Panel>
         <Tabs.Panel value="journal" pt="lg">
           <JournalTab />
