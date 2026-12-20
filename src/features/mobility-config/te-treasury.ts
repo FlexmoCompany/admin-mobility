@@ -15,14 +15,6 @@ export const TREASURY_DEFAULTS: TeTreasurySettings = {
   alertPhones: [],
 };
 
-/** Seuil d'alerte : max(plancher, référence × % / 100). Référence 0 = désactivée. */
-export function computeThreshold(floorAmount: number, referenceAmount: number, lowPct: number) {
-  const floor = Number(floorAmount) || 0;
-  const ref = Number(referenceAmount) || 0;
-  const pct = Number(lowPct) || 0;
-  return Math.max(floor, ref > 0 ? Math.round((ref * pct) / 100) : 0);
-}
-
 const TIME = new Intl.DateTimeFormat('fr-FR', {
   hour: '2-digit',
   minute: '2-digit',
