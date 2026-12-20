@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { getTeTreasury, putTreasuryConfig, refreshTeTreasury, type TeTreasury } from '@/features/mobility-config/api';
 import {
-  computeThreshold,
   formatHourMinute,
   normalizeCiPhone,
   parseAlertPhones,
@@ -68,12 +67,6 @@ describe('fonds TotalEnergies : API (tiers-service)', () => {
 });
 
 describe('fonds TotalEnergies : règles d’affichage', () => {
-  test('seuil = max(plancher, référence × % / 100), référence 0 désactivée', () => {
-    expect(computeThreshold(2_000_000, 0, 40)).toBe(2_000_000);
-    expect(computeThreshold(2_000_000, 10_000_000, 40)).toBe(4_000_000);
-    expect(computeThreshold(2_000_000, 3_000_000, 40)).toBe(2_000_000);
-  });
-
   test('heure d’Abidjan au format 14h05', () => {
     expect(formatHourMinute('2026-12-20T14:05:00Z')).toBe('14h05');
     expect(formatHourMinute(null)).toBeNull();

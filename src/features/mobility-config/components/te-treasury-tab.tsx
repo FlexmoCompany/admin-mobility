@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Group, NumberInput, SimpleGrid, Stack, TagsInput, Text } from '@mantine/core';
+import { Alert, Button, Group, NumberInput, Stack, TagsInput, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 
 import { ApiError } from '@/shared/api/http';
@@ -17,7 +17,7 @@ import {
   type TeTreasuryResponse,
   type TeTreasurySettings,
 } from '../api';
-import { computeThreshold, parseAlertPhones, TREASURY_DEFAULTS } from '../te-treasury';
+import { parseAlertPhones, TREASURY_DEFAULTS } from '../te-treasury';
 import { TE_TREASURY_QUERY_KEY, useTeTreasuryQuery } from './te-treasury-banner';
 
 /** 502 : TotalEnergies illisible, mais la réponse porte quand même l'état à jour. */
@@ -35,8 +35,6 @@ export function TeTreasuryTab() {
   const notDeployed = treasuryQuery.error instanceof ApiError && treasuryQuery.error.status === 404;
 
   const [floor, setFloor] = useState<number | string>(TREASURY_DEFAULTS.floorAmount);
-  const [reference, setReference] = useState<number | string>(TREASURY_DEFAULTS.referenceAmount);
-  const [lowPct, setLowPct] = useState<number | string>(TREASURY_DEFAULTS.lowPct);
   const [phones, setPhones] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -46,8 +44,6 @@ export function TeTreasuryTab() {
   const resetDraft = () => {
     const s = saved ?? TREASURY_DEFAULTS;
     setFloor(s.floorAmount);
-    setReference(s.referenceAmount);
-    setLowPct(s.lowPct);
     setPhones([...(s.alertPhones ?? [])]);
   };
 
@@ -57,7 +53,6 @@ export function TeTreasuryTab() {
     if (saved) resetDraft();
   }, [savedKey]);
 
-  const threshold = computeThreshold(Number(floor), Number(reference), Number(lowPct));
   const parsedPhones = useMemo(() => parseAlertPhones(phones), [phones]);
 
   const refresh = useMutation({
@@ -86,10 +81,11 @@ export function TeTreasuryTab() {
   const save = useMutation({
     mutationFn: () =>
       putTreasuryConfig({
+        // Seuil unique (montant fixe). Référence, % et délai ne servent plus :
+        // valeurs neutres gardées pour l'API.
         floorAmount: Number(floor),
-        referenceAmount: Number(reference),
-        lowPct: Number(lowPct),
-        // Plus de délai : les recharges sont toujours instantanées. Champ gardé pour l'API.
+        referenceAmount: 0,
+        lowPct: TREASURY_DEFAULTS.lowPct,
         delayMinutes: 0,
         alertPhones: parsedPhones.phones,
       }),
@@ -102,13 +98,7 @@ export function TeTreasuryTab() {
     onError: (error: Error) => notifications.show({ message: error.message || 'Erreur', color: 'red' }),
   });
 
-  const pct = Number(lowPct);
-  const invalidForm =
-    parsedPhones.invalid.length > 0 ||
-    Number(floor) < 0 ||
-    Number(reference) < 0 ||
-    pct < 0 ||
-    pct > 100;
+  const invalidForm = parsedPhones.invalid.length > 0 || floor === '' || Number(floor) < 0;
 
   const lowTone = treasury?.low ? 'error' : treasury?.unreadable ? 'warning' : 'success';
 
@@ -116,7 +106,8 @@ export function TeTreasuryTab() {
     <Stack gap="lg">
       <Alert color="blue" title="Fonds prépayé chez TotalEnergies">
         Argent versé à TotalEnergies et pas encore alloué aux cartes. Les recharges sont toujours
-        instantanées (chauffeur, agent, back-office). Sous le seuil, ou si le solde est illisible,
+        instantanées (chauffeur, agent, back-office). Quand le solde est égal ou inférieur au seuil
+        d’alerte, ou s’il est illisible,
         l’équipe est alertée (e-mail, SMS et bandeau dans l’admin) pour réapprovisionner le compte.
       </Alert>
 
@@ -146,7 +137,7 @@ export function TeTreasuryTab() {
             <Group gap="xs">
               {treasury ? (
                 <StatusBadge tone={treasury.low ? 'error' : 'success'} size="lg">
-                  {treasury.low ? 'Fonds sous le seuil' : 'Fonds au-dessus du seuil'}
+                  {treasury.low ? 'Fonds au seuil ou en dessous' : 'Fonds au-dessus du seuil'}
                 </StatusBadge>
               ) : null}
               {treasury?.unreadable ? <StatusBadge tone="warning">Solde illisible</StatusBadge> : null}
@@ -158,7 +149,7 @@ export function TeTreasuryTab() {
                 tone={treasury ? lowTone : 'neutral'}
               />
               <KpiCard label="Dernière lecture" value={formatDateTime(treasury?.readAt)} />
-              <KpiCard label="Seuil en vigueur" value={formatXof(treasury?.threshold)} />
+              <KpiCard label="Seuil d’alerte en vigueur" value={formatXof(treasury?.threshold)} />
             </KpiGrid>
             {treasury?.readError ? (
               <Text size="sm" c="var(--fm-warning-text)">
@@ -169,38 +160,18 @@ export function TeTreasuryTab() {
         )}
       </SectionCard>
 
-      <SectionCard title="Paramètres" description="Seuil = le plus grand entre le plancher et le pourcentage de la référence.">
+      <SectionCard title="Paramètres" description="L’équipe est alertée dès que le solde atteint ce montant.">
         <Stack>
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            <NumberInput
-              label="Plancher (F)"
-              description="Seuil minimum, quelle que soit la référence"
-              min={0}
-              allowDecimal={false}
-              thousandSeparator=" "
-              value={floor}
-              onChange={setFloor}
-            />
-            <NumberInput
-              label="Montant de référence (F)"
-              description="0 = désactivé"
-              min={0}
-              allowDecimal={false}
-              thousandSeparator=" "
-              value={reference}
-              onChange={setReference}
-            />
-            <NumberInput
-              label="Pourcentage d’alerte (%)"
-              description="Part du montant de référence"
-              min={0}
-              max={100}
-              decimalScale={2}
-              value={lowPct}
-              onChange={setLowPct}
-              error={pct < 0 || pct > 100 ? 'Entre 0 et 100 %' : null}
-            />
-          </SimpleGrid>
+          <NumberInput
+            label="Seuil d’alerte (F)"
+            description="Alerte (e-mail, SMS, bandeau) quand le solde est égal ou inférieur à ce montant."
+            min={0}
+            allowDecimal={false}
+            thousandSeparator=" "
+            value={floor}
+            onChange={setFloor}
+            maw={420}
+          />
           <TagsInput
             label="Numéros SMS d’alerte"
             description="Format +225 suivi de 10 chiffres. Entrée ou virgule pour ajouter un numéro."
@@ -216,19 +187,6 @@ export function TeTreasuryTab() {
                 : null
             }
           />
-          <div className="fm-well">
-            <Text size="xs" fw={600} tt="uppercase" c="var(--fm-text-caption)">
-              Seuil calculé
-            </Text>
-            <Text ff="var(--fm-font-title)" fz="lg" fw={700} className="tabular">
-              {formatXof(threshold)}
-            </Text>
-            <Text size="sm" c="dimmed">
-              {Number(reference) > 0
-                ? `max(${formatXof(Number(floor))} ; ${formatXof(Number(reference))} × ${Number(lowPct)} %)`
-                : 'Montant de référence désactivé : le seuil est le plancher.'}
-            </Text>
-          </div>
           <Group justify="flex-end">
             <Button variant="default" onClick={resetDraft}>
               Réinitialiser la saisie
@@ -250,13 +208,7 @@ export function TeTreasuryTab() {
         title="Enregistrer les réglages du fonds TotalEnergies"
         body="Ces réglages remplacent ceux du fonds TotalEnergies en vigueur."
         details={[
-          { label: 'Plancher', value: formatXof(Number(floor)) },
-          {
-            label: 'Montant de référence',
-            value: Number(reference) > 0 ? formatXof(Number(reference)) : 'Désactivé',
-          },
-          { label: 'Pourcentage d’alerte', value: `${Number(lowPct)} %` },
-          { label: 'Seuil calculé', value: formatXof(threshold) },
+          { label: 'Seuil d’alerte', value: formatXof(Number(floor)) },
           {
             label: 'Numéros SMS',
             value: parsedPhones.phones.length ? parsedPhones.phones.join(', ') : 'Aucun',
