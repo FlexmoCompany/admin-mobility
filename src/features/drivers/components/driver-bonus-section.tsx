@@ -69,7 +69,7 @@ export function DriverBonusSection({ driverId, driverName }: { driverId: string;
       notifications.show({
         color: 'green',
         title: `Bonus de ${formatXof(response.amount)} reversé`,
-        message: 'Le montant arrive sur la carte du conducteur dans environ 30 minutes.',
+        message: 'Le montant arrive sur la carte du conducteur en quelques instants.',
       });
       // Bonus, solde carte et indicateurs de la fiche.
       void queryClient.invalidateQueries({ queryKey: ['drivers', driverId] });
@@ -149,7 +149,7 @@ export function DriverBonusSection({ driverId, driverName }: { driverId: string;
       <ConfirmModal
         opened={isConfirmOpen}
         title="Reverser le bonus"
-        body={`Reverser ${formatXof(available)} de bonus sur le solde de ${driverName} ? Le montant arrive sur sa carte dans environ 30 minutes.`}
+        body={`Reverser ${formatXof(available)} de bonus sur le solde de ${driverName} ? Le montant arrive sur sa carte en quelques instants.`}
         confirmLabel="Confirmer"
         loading={cashOutMutation.isPending}
         onConfirm={() => cashOutMutation.mutate()}

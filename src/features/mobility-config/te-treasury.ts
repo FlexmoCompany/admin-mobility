@@ -11,7 +11,7 @@ export const TREASURY_DEFAULTS: TeTreasurySettings = {
   floorAmount: 2_000_000,
   referenceAmount: 0,
   lowPct: 40,
-  delayMinutes: 30,
+  delayMinutes: 0,
   alertPhones: [],
 };
 
@@ -47,7 +47,6 @@ export interface TreasuryBanner {
 /** Contenu du bandeau global, ou null quand tout va bien. */
 export function treasuryBanner(treasury?: TeTreasury | null): TreasuryBanner | null {
   if (!treasury) return null;
-  const delay = treasury.delayMinutes;
   const at = formatHourMinute(treasury.readAt);
   const readLabel = at ? `Dernière lecture à ${at}` : null;
 
@@ -56,14 +55,14 @@ export function treasuryBanner(treasury?: TeTreasury | null): TreasuryBanner | n
       tone: 'error',
       message:
         `Fonds TotalEnergies bas : ${formatXof(treasury.balance)} (seuil ${formatXof(treasury.threshold)}). ` +
-        `Les recharges sont retardées de ${delay} min. Rechargez le compte TotalEnergies.`,
+        `Rechargez vite le compte TotalEnergies : les recharges restent instantanées.`,
       readLabel,
     };
   }
   if (treasury.unreadable) {
     return {
       tone: 'warning',
-      message: `Solde TotalEnergies illisible${at ? ` depuis ${at}` : ''} : les recharges sont retardées de ${delay} min par prudence.`,
+      message: `Solde TotalEnergies illisible${at ? ` depuis ${at}` : ''}. Vérifiez le compte TotalEnergies : les recharges restent instantanées.`,
       readLabel: null,
     };
   }
@@ -72,7 +71,7 @@ export function treasuryBanner(treasury?: TeTreasury | null): TreasuryBanner | n
       tone: 'error',
       message:
         `Fonds TotalEnergies bas (seuil ${formatXof(treasury.threshold)}). ` +
-        `Les recharges sont retardées de ${delay} min. Rechargez le compte TotalEnergies.`,
+        `Rechargez vite le compte TotalEnergies : les recharges restent instantanées.`,
       readLabel,
     };
   }

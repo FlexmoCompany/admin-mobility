@@ -88,7 +88,7 @@ describe('fonds TotalEnergies : règles d’affichage', () => {
     const banner = treasuryBanner({ ...base, balance: 1_450_000, low: true, mode: 'delayed' });
     expect(banner?.tone).toBe('error');
     expect(banner?.message.replace(/\s/g, ' ')).toBe(
-      'Fonds TotalEnergies bas : 1 450 000 F (seuil 2 000 000 F). Les recharges sont retardées de 30 min. Rechargez le compte TotalEnergies.'
+      'Fonds TotalEnergies bas : 1 450 000 F (seuil 2 000 000 F). Rechargez vite le compte TotalEnergies : les recharges restent instantanées.'
     );
     expect(banner?.readLabel).toBe('Dernière lecture à 14h05');
   });
@@ -97,7 +97,7 @@ describe('fonds TotalEnergies : règles d’affichage', () => {
     const banner = treasuryBanner({ ...base, balance: null, unreadable: true, mode: 'delayed' });
     expect(banner?.tone).toBe('warning');
     expect(banner?.message.replace(/\s/g, ' ')).toBe(
-      'Solde TotalEnergies illisible depuis 14h05 : les recharges sont retardées de 30 min par prudence.'
+      'Solde TotalEnergies illisible depuis 14h05. Vérifiez le compte TotalEnergies : les recharges restent instantanées.'
     );
   });
 
