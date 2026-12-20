@@ -125,7 +125,7 @@ export function TeTreasuryTab() {
 
       <SectionCard
         title="État du fonds"
-        description="Relu automatiquement toutes les minutes."
+        description="Relu automatiquement toutes les 5 minutes."
         action={
           <Button
             size="xs"
