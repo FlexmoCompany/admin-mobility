@@ -10,17 +10,19 @@ import {
   Modal,
   SegmentedControl,
   Stack,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
+import { useSearchParams } from 'react-router-dom';
 
 import {
-  AUDIENCE_LABELS,
   CTA_ROUTES,
   KIND_LABELS,
   archiveAnnouncement,
+  audienceLabel,
   createAnnouncement,
   deleteAnnouncement,
   listAnnouncements,
@@ -40,6 +42,7 @@ import { PageHeader } from '@/shared/ui/page-header';
 
 import { AnnouncementFormModal } from './announcement-form-modal';
 import { AnnouncementPreview } from './announcement-preview';
+import { StoriesPanel } from './stories-panel';
 
 const QUERY_KEY = ['announcements'] as const;
 
@@ -56,12 +59,26 @@ const LIVE_BADGES: Record<AnnouncementLiveState, { label: string; tone: Tone }> 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'La requête a échoué.');
 
 type Filter = 'all' | AnnouncementStatus;
+/** Onglet de la page, gardé dans l'URL (`?vue=nouveautes`). */
+type View = 'cartes' | 'nouveautes';
 type Confirm = { action: 'archive' | 'delete'; announcement: Announcement } | null;
 
 export function AnnouncementsPage() {
   const queryClient = useQueryClient();
   // Publier et modifier une annonce en ligne : superadmin (verifie aussi par support-service).
   const canPublish = useAuthStore((state) => state.operator?.role === 'superadmin');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: View = searchParams.get('vue') === 'nouveautes' ? 'nouveautes' : 'cartes';
+  const setView = (next: View) =>
+    setSearchParams(
+      (params) => {
+        if (next === 'nouveautes') params.set('vue', next);
+        else params.delete('vue');
+        return params;
+      },
+      { replace: true }
+    );
+  const [storyCreateSignal, setStoryCreateSignal] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Announcement | null>(null);
@@ -76,11 +93,12 @@ export function AnnouncementsPage() {
   };
 
   const query = useQuery({
-    queryKey: [...QUERY_KEY, filter],
-    queryFn: () => listAnnouncements({ status: filter === 'all' ? undefined : filter, limit: 100 }),
+    queryKey: [...QUERY_KEY, 'card', filter],
+    queryFn: () => listAnnouncements({ format: 'card', status: filter === 'all' ? undefined : filter, limit: 100 }),
   });
 
-  const items = useMemo(() => query.data?.items ?? [], [query.data]);
+  // Les nouveautés plein écran ont leur onglet : seules les cartes restent ici.
+  const items = useMemo(() => (query.data?.items ?? []).filter((a) => (a.format ?? 'card') === 'card'), [query.data]);
   // Celle que voit un chauffeur visé par « tous » : la plus récemment publiée en ligne.
   const current = useMemo(
     () =>
@@ -158,23 +176,42 @@ export function AnnouncementsPage() {
     <Stack gap="lg">
       <PageHeader
         title="Annonces"
-        context="App chauffeur"
+        context={view === 'nouveautes' ? 'Apps chauffeur et agent' : 'App chauffeur'}
         actions={
-          <Button leftSection={<IconPlus size={16} />} onClick={openCreate}>
-            Nouvelle annonce
-          </Button>
+          view === 'nouveautes' ? (
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setStoryCreateSignal((n) => n + 1)}>
+              Nouvelle nouveauté
+            </Button>
+          ) : (
+            <Button leftSection={<IconPlus size={16} />} onClick={openCreate}>
+              Nouvelle annonce
+            </Button>
+          )
         }
       />
       <AppFamilyTabs />
 
+      <Tabs value={view} onChange={(value) => value && setView(value as View)} variant="pills">
+        <Tabs.List>
+          <Tabs.Tab value="cartes" data-testid="announcements-view-cards">
+            Cartes d’accueil
+          </Tabs.Tab>
+          <Tabs.Tab value="nouveautes" data-testid="announcements-view-stories">
+            Nouveautés (plein écran)
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+
       {!canPublish ? (
         <Alert color="blue" data-testid="announcements-superadmin-notice">
-          Vous pouvez préparer des brouillons et archiver une annonce. La publication, et la modification
-          d&apos;une annonce en ligne, sont réservées aux superadmins.
+          Vous pouvez préparer des brouillons et archiver une annonce ou une nouveauté. La publication, et la
+          modification d&apos;une annonce ou d&apos;une nouveauté en ligne, sont réservées aux superadmins.
         </Alert>
       ) : null}
 
-      <Grid gutter="lg">
+      {view === 'nouveautes' ? <StoriesPanel canPublish={canPublish} createSignal={storyCreateSignal} /> : null}
+
+      <Grid gutter="lg" display={view === 'cartes' ? undefined : 'none'}>
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <Card padding={0}>
             <Group justify="space-between" gap="sm" className="fm-card-head">
@@ -231,7 +268,7 @@ export function AnnouncementsPage() {
                       <Group gap="xs" mb={4}>
                         <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                         <Text size="xs" c="dimmed">
-                          {KIND_LABELS[a.kind]} · {AUDIENCE_LABELS[a.audience]}
+                          {KIND_LABELS[a.kind]} · {audienceLabel('driver', a.audience)}
                         </Text>
                       </Group>
                       <Button
