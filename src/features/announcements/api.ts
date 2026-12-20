@@ -1,4 +1,6 @@
 import { requestJson } from '@/shared/api/http';
+import { runtimeConfig, serviceConfig } from '@/shared/api/config';
+import { readToken } from '@/shared/api/session';
 
 /**
  * Annonces de l'accueil de l'app chauffeur (support-service).
@@ -239,4 +241,40 @@ export function liveState(a: Pick<Announcement, 'status' | 'startsAt' | 'endsAt'
   if (a.startsAt && new Date(a.startsAt) > now) return 'scheduled';
   if (a.endsAt && new Date(a.endsAt) <= now) return 'ended';
   return 'live';
+}
+
+/** Poids max d'un fichier téléversé pour une nouveauté (vidéo ~1 Mo attendue). */
+export const STORY_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Téléverse une vidéo ou une image de nouveauté sur le files-service de FlexMo
+ * (stockage Backblaze, dossier « stories »). Retourne l'URL publique du fichier.
+ */
+export async function uploadStoryMedia(file: File): Promise<string> {
+  if (file.size > STORY_UPLOAD_MAX_BYTES) {
+    throw new Error('Fichier trop lourd : 20 Mo maximum (une vidéo de nouveauté fait ~1 Mo).');
+  }
+  const token = readToken();
+  const url = new URL(`${serviceConfig.filesService}/file/upload/stories`, serviceConfig.apiGateway);
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(url.toString(), {
+    method: 'POST',
+    cache: 'no-store',
+    headers: {
+      Env: runtimeConfig.env,
+      product: runtimeConfig.product,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: form,
+  });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      payload && typeof payload === 'object' && 'error' in payload ? String((payload as { error: string }).error) : null;
+    throw new Error(message === 'Folder not found' ? 'Le dossier des nouveautés n’existe pas encore sur le serveur de fichiers.' : message || 'Téléversement échoué');
+  }
+  const fileUrl = payload?.filesData?.[0]?.fileUrl;
+  if (!fileUrl) throw new Error('Téléversement échoué : le serveur de fichiers n’a pas renvoyé de lien.');
+  return String(fileUrl);
 }

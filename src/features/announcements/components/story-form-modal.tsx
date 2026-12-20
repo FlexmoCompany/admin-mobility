@@ -4,6 +4,7 @@ import {
   Alert,
   Badge,
   Button,
+  FileButton,
   Grid,
   Group,
   Modal,
@@ -20,7 +21,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
-import { IconArrowDown, IconArrowUp, IconEye, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconEye, IconPlus, IconTrash, IconUpload } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 
 import { toIsoDateTime } from '@/shared/lib/date-input';
@@ -29,6 +30,7 @@ import {
   APP_LABELS,
   STORY_LIMITS,
   audiencesFor,
+  uploadStoryMedia,
   ctaRoutesFor,
   type Announcement,
   type AnnouncementApp,
@@ -379,6 +381,48 @@ export function StoryFormModal({
   );
 }
 
+/** Bouton « Téléverser » : envoie le fichier au files-service et remplit le lien. */
+function UploadLink({
+  accept,
+  label,
+  onUploaded,
+}: {
+  accept: string;
+  label: string;
+  onUploaded: (url: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pick = async (file: File | null) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onUploaded(await uploadStoryMedia(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Téléversement échoué');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Group gap="xs" wrap="nowrap" align="center">
+      <FileButton accept={accept} onChange={(f) => void pick(f)} disabled={busy}>
+        {(props) => (
+          <Button {...props} size="xs" variant="light" leftSection={<IconUpload size={14} />} loading={busy}>
+            {label}
+          </Button>
+        )}
+      </FileButton>
+      {error ? (
+        <Text size="xs" c="red" role="alert">
+          {error}
+        </Text>
+      ) : null}
+    </Group>
+  );
+}
+
 interface SlideEditorProps {
   index: number;
   slide: SlideFormValues;
@@ -476,12 +520,17 @@ function SlideEditor({
           <>
             <TextInput
               label={isVideo ? 'Lien de la vidéo (MP4)' : "Lien de l'image"}
-              placeholder="https://flexmo-media.pages.dev/stories/…"
+              placeholder="https://…"
               value={slide.mediaUrl}
               onChange={(e) => onChange({ mediaUrl: e.currentTarget.value })}
               error={show(errors.mediaUrl, slide.mediaUrl)}
               description={isVideo ? 'Vertical 720×1280, 8 à 15 s, ~1 Mo, texte incrusté lisible sans le son.' : 'Vertical 720×1280.'}
               required
+            />
+            <UploadLink
+              accept={isVideo ? 'video/mp4' : 'image/jpeg,image/png,image/webp'}
+              label={isVideo ? 'Téléverser la vidéo' : "Téléverser l'image"}
+              onUploaded={(url) => onChange({ mediaUrl: url })}
             />
             <TextInput
               label="Image d'attente (poster, facultatif)"
@@ -490,6 +539,11 @@ function SlideEditor({
               onChange={(e) => onChange({ posterUrl: e.currentTarget.value })}
               error={show(errors.posterUrl, slide.posterUrl)}
               description={isVideo ? 'Affichée pendant le chargement, et si la vidéo ne charge pas.' : undefined}
+            />
+            <UploadLink
+              accept="image/jpeg,image/png,image/webp"
+              label="Téléverser le poster"
+              onUploaded={(url) => onChange({ posterUrl: url })}
             />
           </>
         ) : null}
