@@ -46,6 +46,7 @@ import {
   updateDriverFuelCard,
   updateDriverStatus,
 } from '../api/drivers-api';
+import { DriverBonusSection } from './driver-bonus-section';
 import { DriverFleetCardSection } from './driver-fleet-card-section';
 import { DriverFormModal } from './driver-form-modal';
 import {
@@ -590,6 +591,8 @@ export function DriverDetailPage() {
                 ) : null}
               </Stack>
             </SectionCard>
+
+            <DriverBonusSection driverId={driverId} driverName={buildDriverName(driver)} />
 
             <DriverFleetCardSection driverId={driverId} />
 

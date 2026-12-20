@@ -233,3 +233,26 @@ export interface DriverFleetCardResponse {
   message?: string;
   card: DriverFleetCard | null;
 }
+
+/** Jauge du bonus carburant mensuel (montants en F CFA). */
+export interface DriverBonusState {
+  availableBonus: number;
+  targetBonus: number;
+  canCashOut: boolean;
+  /** 1er du mois suivant, minuit UTC (= Abidjan). */
+  autoPayoutAt: string;
+}
+
+export interface DriverBonusResponse extends DriverBonusState {
+  success: boolean;
+  message?: string;
+}
+
+export interface DriverBonusCashOutResponse {
+  success: boolean;
+  message?: string;
+  amount: number;
+  eventId: string;
+  allocationId: string | null;
+  state: DriverBonusState;
+}

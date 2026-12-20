@@ -2,6 +2,8 @@ import { requestJson } from '@/shared/api/http';
 
 import type {
   CreateDriverPayload,
+  DriverBonusCashOutResponse,
+  DriverBonusResponse,
   DriverDetailedDataResponse,
   DriverDetailResponse,
   DriverFleetCardResponse,
@@ -112,4 +114,21 @@ export function getDriverFleetCard(driverId: string) {
   return requestJson<DriverFleetCardResponse>('tiersService', `/admin/driver/${driverId}/fleet-card`, {
     method: 'GET',
   });
+}
+
+export function getDriverBonus(driverId: string) {
+  return requestJson<DriverBonusResponse>('tiersService', `/admin/drivers/${driverId}/bonus`, {
+    method: 'GET',
+  });
+}
+
+/** Reverse tout le bonus disponible sur le solde principal (la carte) du conducteur. */
+export function cashOutDriverBonus(driverId: string) {
+  return requestJson<DriverBonusCashOutResponse>(
+    'tiersService',
+    `/admin/drivers/${driverId}/bonus/cash-out`,
+    {
+      method: 'POST',
+    }
+  );
 }
