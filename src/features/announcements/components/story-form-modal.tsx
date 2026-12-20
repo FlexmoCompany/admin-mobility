@@ -130,7 +130,8 @@ export function StoryFormModal({
   };
 
   const addSlide = () => {
-    setValues((v) => ({ ...v, slides: [...v.slides, emptySlide('image')] }));
+    // Un nouvel écran reprend le type du précédent : une suite de vidéos reste une suite de vidéos.
+    setValues((v) => ({ ...v, slides: [...v.slides, emptySlide(v.slides[v.slides.length - 1]?.mediaType ?? 'video')] }));
     showSlide(values.slides.length);
   };
   const removeSlide = (index: number) => {

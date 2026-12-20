@@ -208,11 +208,18 @@ export interface StoryErrors {
 
 const HTTPS_MSG = 'Adresse https:// attendue.';
 
+const VIDEO_EXT = /\.(mp4|m4v|mov|webm)(\?.*)?$/i;
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif)(\?.*)?$/i;
+
 export function validateSlide(s: SlideFormValues, options: ValidateOptions = {}): SlideErrors {
   const e: SlideErrors = {};
   if (s.mediaType !== 'none') {
     if (!s.mediaUrl.trim()) e.mediaUrl = s.mediaType === 'video' ? 'Lien de la vidéo obligatoire.' : "Lien de l'image obligatoire.";
     else if (!isMediaUrl(s.mediaUrl, options)) e.mediaUrl = HTTPS_MSG;
+    else if (s.mediaType === 'image' && VIDEO_EXT.test(s.mediaUrl.trim()))
+      e.mediaUrl = 'Ce lien est une vidéo : choisissez « Vidéo » comme type de média.';
+    else if (s.mediaType === 'video' && IMAGE_EXT.test(s.mediaUrl.trim()))
+      e.mediaUrl = 'Ce lien est une image : choisissez « Image » comme type de média.';
     if (s.posterUrl.trim() && !isMediaUrl(s.posterUrl, options)) e.posterUrl = HTTPS_MSG;
   }
   if (s.durationSec !== '') {

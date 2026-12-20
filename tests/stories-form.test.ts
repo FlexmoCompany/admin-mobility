@@ -268,3 +268,15 @@ describe('client nouveautés (support-service)', () => {
     expect(stub.calls[2].body).toMatchObject({ format: 'story', app: 'driver', slides: [{ mediaType: 'video' }] });
   });
 });
+
+describe('type de média cohérent avec le lien', () => {
+  test('refuse une vidéo déclarée comme image, et inversement', async () => {
+    const { validateSlide, emptySlide } = await import('../src/features/announcements/story-form');
+    const img = { ...emptySlide('image'), mediaUrl: 'https://flexmo-media.pages.dev/stories/A2.mp4' };
+    expect(validateSlide(img).mediaUrl).toMatch(/choisissez « Vidéo »/);
+    const vid = { ...emptySlide('video'), mediaUrl: 'https://flexmo-media.pages.dev/stories/A2.jpg' };
+    expect(validateSlide(vid).mediaUrl).toMatch(/choisissez « Image »/);
+    const ok = { ...emptySlide('video'), mediaUrl: 'https://flexmo-media.pages.dev/stories/A2.mp4' };
+    expect(validateSlide(ok).mediaUrl).toBeUndefined();
+  });
+});
