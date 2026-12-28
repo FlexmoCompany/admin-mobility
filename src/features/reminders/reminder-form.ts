@@ -22,12 +22,13 @@ export function parseSteps(values: string[], { minDay, maxDay }: ReminderLimits[
 }
 
 /** Partie modifiable des réglages, sans la date ni l'auteur. */
-export function toDraft({ fuel, daily }: SavedReminderSettings): ReminderSettings {
-  return structuredClone({ fuel, daily });
+export function toDraft({ pace, fuel, daily }: SavedReminderSettings): ReminderSettings {
+  return structuredClone({ pace, fuel, daily });
 }
 
 /** Première saisie manquante, ou `null`. Le serveur refait tous les contrôles. */
-export function draftError({ fuel, daily }: ReminderSettings): string | null {
+export function draftError({ pace, fuel, daily }: ReminderSettings): string | null {
+  if (pace.perMinute < 1) return 'Indiquez un rythme d’envoi.';
   if (fuel.steps.length === 0) return 'Ajoutez au moins un jour de rappel.';
   const texts = [...Object.values(fuel.messages), ...Object.values(daily)];
   if (texts.some(({ title, body }) => !title.trim() || !body.trim())) {
@@ -66,4 +67,20 @@ export function fuelSummary({ steps, sendAt }: ReminderSettings['fuel']): string
   if (steps.length === 0) return 'Aucun jour choisi.';
   const unit = steps.length === 1 && steps[0] === 1 ? 'jour' : 'jours';
   return `À ${sendAt}, après ${listDays(steps)} ${unit} sans plein.`;
+}
+
+/** Au-delà d'une heure, le service arrête l'envoi. */
+export const MAX_SEND_MINUTES = 60;
+
+export function sendMinutes(drivers: number, perMinute: number): number {
+  return Math.ceil(drivers / perMinute);
+}
+
+/** « environ 25 minutes » */
+export function sendDuration(drivers: number, perMinute: number): string {
+  const minutes = sendMinutes(drivers, perMinute);
+  if (minutes <= 1) return 'une minute au plus';
+  if (minutes < 60) return `environ ${minutes} minutes`;
+  const rest = minutes % 60;
+  return `environ ${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
 }

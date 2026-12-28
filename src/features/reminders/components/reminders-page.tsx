@@ -5,7 +5,7 @@ import { Alert, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 
 import { ApiError } from '@/shared/api/http';
-import { formatDateTime } from '@/shared/lib/format';
+import { formatDateTime, formatNumber } from '@/shared/lib/format';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { PageHeader } from '@/shared/ui/page-header';
 
@@ -18,9 +18,10 @@ import {
   type ReminderSettings,
   type ReminderSettingsResponse,
 } from '../api';
-import { draftError, toDraft } from '../reminder-form';
+import { draftError, sendDuration, toDraft } from '../reminder-form';
 import { DailyTab } from './daily-tab';
-import { FuelTab, PREVIEW_KEY } from './fuel-tab';
+import { FuelTab } from './fuel-tab';
+import { PaceCard, PREVIEW_KEY, useFuelPreview } from './pace-card';
 import { SaveBar } from './save-bar';
 import { SummaryCards, type ReminderTab } from './summary-cards';
 
@@ -29,6 +30,7 @@ const SETTINGS_KEY = ['reminder-settings'];
 export function RemindersPage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: SETTINGS_KEY, queryFn: getReminderSettings, retry: false });
+  const preview = useFuelPreview().data?.preview;
   const saved = query.data?.settings;
   const limits = query.data?.limits;
 
@@ -127,6 +129,12 @@ export function RemindersPage() {
         </Tabs.Panel>
       </Tabs>
 
+      <PaceCard
+        perMinute={draft.pace.perMinute}
+        limits={limits.perMinute}
+        onChange={(perMinute) => setDraft({ ...draft, pace: { perMinute } })}
+      />
+
       <Group justify="flex-end">
         <Button variant="subtle" color="gray" loading={reset.isPending} onClick={() => setConfirm('reset')}>
           Remettre les valeurs de départ
@@ -148,6 +156,13 @@ export function RemindersPage() {
         details={[
           { label: 'Jours', value: draft.fuel.steps.join(', ') },
           { label: 'Heure d’envoi', value: draft.fuel.sendAt },
+          // L'aperçu suit les réglages enregistrés : il ne vaut plus si les jours ont changé.
+          ...(preview && !preview.suspended && String(draft.fuel.steps) === String(saved.fuel.steps)
+            ? [
+                { label: 'Chauffeurs concernés aujourd’hui', value: formatNumber(preview.total) },
+                { label: 'Durée de l’envoi', value: sendDuration(preview.total, draft.pace.perMinute) },
+              ]
+            : []),
         ]}
         confirmLabel="Allumer"
         loading={save.isPending}

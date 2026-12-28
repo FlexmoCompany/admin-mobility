@@ -8,11 +8,13 @@ import {
   fuelSummary,
   insertName,
   parseSteps,
+  sendDuration,
   sendTimes,
 } from '../src/features/reminders/reminder-form';
 
 const text = { title: 'Titre', body: 'Texte' };
 const settings = (): ReminderSettings => ({
+  pace: { perMinute: 120 },
   fuel: {
     enabled: false,
     steps: [3, 7],
@@ -45,6 +47,9 @@ describe('saisie des rappels', () => {
     const noStep = settings();
     noStep.fuel.steps = [];
     expect(draftError(noStep)).toMatch(/jour/);
+    const noPace = settings();
+    noPace.pace.perMinute = 0;
+    expect(draftError(noPace)).toMatch(/rythme/);
     const noText = settings();
     noText.daily.closing.body = '  ';
     expect(draftError(noText)).toMatch(/titre et un texte/);
@@ -70,5 +75,13 @@ describe('saisie des rappels', () => {
     for (const day of ['3', '0', '61', '2.5', '']) expect(addStep(steps, day, limits)).toBe(steps);
     const full = [3, 7, 14];
     expect(addStep(full, '21', limits)).toBe(full);
+  });
+
+  it('estime la durée d’un envoi', () => {
+    expect(sendDuration(0, 120)).toBe('une minute au plus');
+    expect(sendDuration(3000, 120)).toBe('environ 25 minutes');
+    expect(sendDuration(3001, 120)).toBe('environ 26 minutes');
+    expect(sendDuration(7200, 120)).toBe('environ 1 h');
+    expect(sendDuration(7800, 120)).toBe('environ 1 h 05');
   });
 });

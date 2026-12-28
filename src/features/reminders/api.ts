@@ -14,6 +14,8 @@ export type FuelSituation = 'firstRecharge' | 'refuel' | 'recharge';
 export type DailyMessageKey = 'opening' | 'closing';
 
 export interface ReminderSettings {
+  /** Envois de masse : au plus tant de chauffeurs par minute. */
+  pace: { perMinute: number };
   fuel: {
     enabled: boolean;
     steps: number[];
@@ -38,6 +40,7 @@ interface Range {
 export interface ReminderLimits {
   steps: { maxCount: number; minDay: number; maxDay: number };
   sendAt: { from: string; to: string };
+  perMinute: Range;
   minBalance: Range;
   staleAfterHours: Range;
   title: number;
@@ -55,6 +58,9 @@ export interface FuelReminderPreview {
   /** Plus aucun plein reçu de TotalEnergies : les rappels sont suspendus. */
   suspended: boolean;
   latestPurchaseAt: string | null;
+  /** Destinataires des messages quotidiens. */
+  activeDrivers: number;
+  /** Chauffeurs actifs avec une carte associée. */
   audience: number;
   total: number;
   counts: Record<FuelSituation, number>;

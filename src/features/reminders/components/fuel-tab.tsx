@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Accordion,
   Alert,
@@ -21,7 +20,6 @@ import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
 import { SectionCard } from '@/shared/ui/section-card';
 
 import {
-  getFuelReminderPreview,
   type FuelSituation,
   type ReminderLimits,
   type ReminderSettings,
@@ -29,8 +27,7 @@ import {
 } from '../api';
 import { addStep, sendTimes } from '../reminder-form';
 import { MessageEditor } from './message-editor';
-
-export const PREVIEW_KEY = ['reminder-settings', 'fuel-preview'];
+import { useFuelPreview } from './pace-card';
 
 const SITUATIONS: { key: FuelSituation; label: string; hint: string }[] = [
   { key: 'firstRecharge', label: 'Première recharge', hint: 'Carte associée, mais jamais de recharge ni de plein.' },
@@ -109,7 +106,7 @@ function Steps({ fuel, limits, onChange }: Omit<FuelTabProps, 'dirty'>) {
 
 export function FuelTab({ fuel, limits, dirty, onChange }: FuelTabProps) {
   const [situation, setSituation] = useState<FuelSituation>('firstRecharge');
-  const query = useQuery({ queryKey: PREVIEW_KEY, queryFn: getFuelReminderPreview, retry: false });
+  const query = useFuelPreview();
   const preview = query.data?.preview;
   const counts = preview && !preview.suspended ? preview.counts : null;
   const current = SITUATIONS.find(({ key }) => key === situation)!;
