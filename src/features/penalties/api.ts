@@ -11,6 +11,8 @@ export type PenaltyRuleInfo = {
   version: number;
   body: { perDayCents?: number; afterDays?: number };
   active: boolean;
+  validFrom?: string | null;
+  updatedBy?: string | null;
 } | null;
 
 export function listPenalties() {
@@ -35,6 +37,20 @@ export function restoreAllPenalties() {
     count: number;
     restoredAppliedCents: number;
   }>('tiersService', '/admin/penalties/restore-all', { method: 'POST' });
+}
+
+export interface PenaltyRuleInput {
+  enabled: boolean;
+  perDayXof: number;
+  afterDays: number;
+}
+
+export function putPenaltyRule(body: PenaltyRuleInput) {
+  return requestJson<{ success: boolean; penaltyRule: PenaltyRuleInfo }>(
+    'tiersService',
+    '/admin/penalties/rule',
+    { method: 'PUT', body }
+  );
 }
 
 export function disableInactivityPenalty() {

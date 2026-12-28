@@ -16,6 +16,7 @@ import {
   restoreAllPenalties,
   restoreDriverPenalty,
 } from '../api';
+import { PenaltyRuleCard } from './penalty-rule-card';
 
 const money = (cents: number) => formatXof((cents || 0) / 100);
 
@@ -118,7 +119,7 @@ export function PenaltiesPage() {
   const confirmContent = {
     disable: {
       title: 'Désactiver la règle',
-      body: 'Désactiver définitivement la pénalité d’inactivité (0 F/jour) ?',
+      body: 'Désactiver la pénalité d’inactivité ? Rien ne sera plus retiré aux chauffeurs.',
       label: 'Désactiver la règle',
     },
     restoreAll: {
@@ -179,6 +180,8 @@ export function PenaltiesPage() {
           tone={restorableTotal > 0 ? 'warning' : 'neutral'}
         />
       </KpiGrid>
+
+      {rule ? <PenaltyRuleCard rule={rule} /> : null}
 
       <TableCard
         title={query.data ? `Chauffeurs prélevés (${formatNumber(items.length)})` : 'Chauffeurs prélevés'}

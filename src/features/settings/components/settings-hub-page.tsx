@@ -1,5 +1,5 @@
 import { SimpleGrid, Stack, Text } from '@mantine/core';
-import { MapPinned, Settings2 } from 'lucide-react';
+import { BellRing, MapPinned, Settings2 } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useTerritoryCounts } from '@/features/territory/components/territory-tabs';
@@ -34,13 +34,22 @@ export function SettingsHubPage() {
           }
         />
         {isSuperadmin ? (
-          <SettingsCard
-            to="/settings/mobility"
-            title="Config Mobility Pay"
-            description="Cashback au litre, paliers, parrainage, bonus de bienvenue et commissions agents."
-            icon={Settings2}
-            badge={<SuperadminBadge label="Superadmin" />}
-          />
+          <>
+            <SettingsCard
+              to="/settings/mobility"
+              title="Config Mobility Pay"
+              description="Cashback au litre, paliers, parrainage, bonus de bienvenue et commissions agents."
+              icon={Settings2}
+              badge={<SuperadminBadge label="Superadmin" />}
+            />
+            <SettingsCard
+              to="/settings/reminders"
+              title="Rappels chauffeurs"
+              description="Rappel d’achat de carburant, messages d’ouverture et de fermeture : jours, heures et textes."
+              icon={BellRing}
+              badge={<SuperadminBadge label="Superadmin" />}
+            />
+          </>
         ) : null}
       </SimpleGrid>
     </Stack>
