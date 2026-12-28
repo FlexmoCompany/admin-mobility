@@ -28,6 +28,7 @@ import { AgentDetailPage } from '@/features/collectors/components/agent-detail-p
 import { CollectorsPage } from '@/features/collectors/components/collectors-page';
 import { AttendancePage } from '@/features/stations/components/attendance-page';
 import { StationsPage } from '@/features/stations/components/stations-page';
+import { RemindersPage } from '@/features/reminders/components/reminders-page';
 import { SettingsHubPage } from '@/features/settings/components/settings-hub-page';
 import { TerritoryHubPage } from '@/features/territory/components/territory-hub-page';
 import { VillesPage } from '@/features/territory/components/villes-page';
@@ -160,6 +161,14 @@ export const appRouter = createBrowserRouter([
         element: (
           <RequireSuperadmin>
             <MobilityConfigPage />
+          </RequireSuperadmin>
+        ),
+      },
+      {
+        path: '/settings/reminders',
+        element: (
+          <RequireSuperadmin>
+            <RemindersPage />
           </RequireSuperadmin>
         ),
       },
