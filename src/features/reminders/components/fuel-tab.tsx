@@ -181,7 +181,7 @@ export function FuelTab({ fuel, limits, dirty, onChange }: FuelTabProps) {
 
       <SectionCard
         title="Qui le recevrait aujourd’hui"
-        description="Selon les réglages enregistrés. Rien n’est envoyé."
+        description="Simple calcul : « Recalculer » n’envoie rien. Les rappels partent seuls à l’heure réglée, si le message est actif."
         action={
           <Button size="xs" variant="default" loading={query.isFetching} onClick={() => void query.refetch()}>
             Recalculer
