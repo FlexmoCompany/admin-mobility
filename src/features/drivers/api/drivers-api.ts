@@ -15,6 +15,7 @@ import type {
   DriverStatus,
   FuelCardStatus,
   ListDriversParams,
+  SetDriverPinResponse,
   UpdateDriverPayload,
 } from '../types';
 
@@ -109,6 +110,14 @@ export function syncFuelCardBalance(driverId: string) {
 export function resetDriverPin(driverId: string) {
   return requestJson<DriverMutationResponse>('tiersService', `/admin/driver/${driverId}/reset-pin`, {
     method: 'POST',
+  });
+}
+
+/** Choisit le code PIN de connexion du conducteur (superadmin). */
+export function setDriverPin(driverId: string, pin: string) {
+  return requestJson<SetDriverPinResponse>('tiersService', `/admin/driver/${driverId}/pin`, {
+    method: 'PUT',
+    body: {pin},
   });
 }
 

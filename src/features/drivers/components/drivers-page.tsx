@@ -31,6 +31,7 @@ import { KpiCard, KpiGrid } from '@/shared/ui/kpi-card';
 import { PageHeader } from '@/shared/ui/page-header';
 import { TableCard } from '@/shared/ui/table-card';
 
+import { useAuthStore } from '@/features/auth/auth-store';
 import { listPartners } from '@/features/partners/api/partners-api';
 import type { PartnerCompany } from '@/features/partners/types';
 
@@ -44,6 +45,7 @@ import {
   updateDriverStatus,
 } from '../api/drivers-api';
 import { DriverFormModal } from './driver-form-modal';
+import { DriverPinModal } from './driver-pin-modal';
 import type {
   CreateDriverPayload,
   DriverRecord,
@@ -137,7 +139,9 @@ export function DriversPage() {
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
   const [selectedDriver, setSelectedDriver] = useState<DriverRecord | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const isSuperadmin = useAuthStore((state) => state.operator?.role === 'superadmin');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const [pinDriver, setPinDriver] = useState<DriverRecord | null>(null);
 
   const driversQuery = useQuery({
     queryKey: ['drivers', page, searchTerm, status, companyRef],
@@ -565,9 +569,11 @@ export function DriversPage() {
                           </Menu.Item>
                           <Menu.Item
                             leftSection={<IconKey size={15} />}
-                            onClick={() => setConfirmAction({type: 'resetPin', driver})}
+                            onClick={() =>
+                              isSuperadmin ? setPinDriver(driver) : setConfirmAction({type: 'resetPin', driver})
+                            }
                           >
-                            Réinitialiser le PIN
+                            {isSuperadmin ? 'Modifier le PIN' : 'Réinitialiser le PIN'}
                           </Menu.Item>
                           <Menu.Divider />
                           <Menu.Item
@@ -623,6 +629,13 @@ export function DriversPage() {
         loading={isConfirming}
         onConfirm={handleConfirmAction}
         onClose={() => setConfirmAction(null)}
+      />
+
+      <DriverPinModal
+        opened={Boolean(pinDriver)}
+        driverId={pinDriver?._id ?? ''}
+        driverName={pinDriver ? buildDriverName(pinDriver) : ''}
+        onClose={() => setPinDriver(null)}
       />
     </Stack>
   );

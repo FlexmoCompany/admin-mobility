@@ -181,6 +181,13 @@ export interface DriverMutationResponse {
   data?: DriverRecord | {pinCode?: string; emailSent?: boolean};
 }
 
+/** PIN de connexion choisi par un superadmin : la réponse ne contient pas le PIN. */
+export interface SetDriverPinResponse {
+  success: boolean;
+  message?: string;
+  data?: { emailSent: boolean };
+}
+
 export interface ListDriversParams {
   page?: number;
   limit?: number;
