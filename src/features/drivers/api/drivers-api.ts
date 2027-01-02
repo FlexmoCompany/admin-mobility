@@ -1,6 +1,8 @@
 import { requestJson } from '@/shared/api/http';
 
 import type {
+  AssignFleetCardResponse,
+  AvailableFleetCardsResponse,
   CreateDriverPayload,
   DriverBonusCashOutResponse,
   DriverBonusResponse,
@@ -113,6 +115,22 @@ export function resetDriverPin(driverId: string) {
 export function getDriverFleetCard(driverId: string) {
   return requestJson<DriverFleetCardResponse>('tiersService', `/admin/driver/${driverId}/fleet-card`, {
     method: 'GET',
+  });
+}
+
+/** Cartes Fleet libres, 20 au plus (superadmin). */
+export function searchAvailableFleetCards(q: string) {
+  return requestJson<AvailableFleetCardsResponse>('tiersService', '/admin/fleet-cards/available', {
+    method: 'GET',
+    query: {q},
+  });
+}
+
+/** Associe une carte Fleet libre au conducteur (superadmin). */
+export function assignDriverFleetCard(driverId: string, holderName: string) {
+  return requestJson<AssignFleetCardResponse>('tiersService', `/admin/driver/${driverId}/fleet-card`, {
+    method: 'POST',
+    body: {holderName},
   });
 }
 

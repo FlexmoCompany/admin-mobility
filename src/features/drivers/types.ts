@@ -202,6 +202,8 @@ export interface CreateDriverPayload {
   gender?: 'male' | 'female' | 'other';
   status?: DriverStatus;
   vehicleType?: DriverVehicleType;
+  /** Carte Fleet libre à associer dès la création (superadmin). */
+  cardRef?: string;
 }
 
 export interface UpdateDriverPayload {
@@ -232,6 +234,25 @@ export interface DriverFleetCardResponse {
   success: boolean;
   message?: string;
   card: DriverFleetCard | null;
+}
+
+/** Carte Fleet libre, proposée à l'association (`/admin/fleet-cards/available`). */
+export interface AvailableFleetCard {
+  holderName: string;
+  /** Quatre derniers chiffres du numéro TotalEnergies, pour vérifier la carte en main. */
+  lastDigits: string | null;
+}
+
+export interface AvailableFleetCardsResponse {
+  success: boolean;
+  message?: string;
+  cards: AvailableFleetCard[];
+}
+
+export interface AssignFleetCardResponse {
+  success: boolean;
+  message?: string;
+  card?: { holderName: string };
 }
 
 /** Jauge du bonus carburant mensuel (montants en F CFA). */

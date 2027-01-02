@@ -594,7 +594,7 @@ export function DriverDetailPage() {
 
             <DriverBonusSection driverId={driverId} driverName={buildDriverName(driver)} />
 
-            <DriverFleetCardSection driverId={driverId} />
+            <DriverFleetCardSection driverId={driverId} driverName={buildDriverName(driver)} />
 
             <Card padding={0}>
               <Tabs defaultValue="pleins">
