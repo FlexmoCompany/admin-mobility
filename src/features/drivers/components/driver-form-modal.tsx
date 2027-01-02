@@ -9,6 +9,7 @@ import {
   TextInput,
 } from '@mantine/core';
 
+import { useAuthStore } from '@/features/auth/auth-store';
 import type {
   CreateDriverPayload,
   DriverRecord,
@@ -21,6 +22,8 @@ import {
   VEHICLE_TYPE_LABELS,
 } from '@/features/drivers/types';
 import type { PartnerCompany } from '@/features/partners/types';
+
+import { FleetCardPicker } from './fleet-card-picker';
 
 interface DriverFormModalProps {
   opened: boolean;
@@ -68,6 +71,8 @@ export function DriverFormModal({
   const [gender, setGender] = useState<'male' | 'female' | 'other' | ''>('');
   const [status, setStatus] = useState<DriverStatus>('inactive');
   const [vehicleType, setVehicleType] = useState<DriverVehicleType>('vtc');
+  const [cardRef, setCardRef] = useState<string | null>(null);
+  const isSuperadmin = useAuthStore((state) => state.operator?.role === 'superadmin');
 
   const partnerOptions = useMemo(
     () =>
@@ -121,6 +126,7 @@ export function DriverFormModal({
     setGender('');
     setStatus('inactive');
     setVehicleType('vtc');
+    setCardRef(null);
   }, [driver, mode, opened, partners]);
 
   const isDisabled =
@@ -143,6 +149,7 @@ export function DriverFormModal({
         gender: gender || undefined,
         status,
         vehicleType,
+        cardRef: cardRef ?? undefined,
       });
       return;
     }
@@ -246,6 +253,9 @@ export function DriverFormModal({
             onChange={(event) => setPassword(event.currentTarget.value)}
             required
           />
+        ) : null}
+        {mode === 'create' && isSuperadmin ? (
+          <FleetCardPicker label="Carte Fleet (facultatif)" value={cardRef} onChange={setCardRef} />
         ) : null}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>

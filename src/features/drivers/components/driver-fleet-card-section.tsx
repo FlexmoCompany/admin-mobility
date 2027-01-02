@@ -1,19 +1,23 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Box, Skeleton, Stack, Text } from '@mantine/core';
-import { IconLock } from '@tabler/icons-react';
+import { Alert, Box, Button, Skeleton, Stack, Text } from '@mantine/core';
+import { IconCreditCard, IconLock } from '@tabler/icons-react';
 
+import { useAuthStore } from '@/features/auth/auth-store';
 import { formatDate } from '@/shared/lib/format';
 import { StatusBadge } from '@/shared/ui/badges';
 import { InfoList, SectionCard } from '@/shared/ui/section-card';
 
 import { getDriverFleetCard } from '../api/drivers-api';
+import { AssignFleetCardModal } from './assign-fleet-card-modal';
 import { FleetCardArt, formatFleetCardExpiry, formatFleetCardNumber } from './fleet-card-art';
 
 const CARD_MAX_WIDTH = 420;
 
 /** Carte Fleet du conducteur, avec son PIN (réservé aux superadmin). */
-export function DriverFleetCardSection({ driverId }: { driverId: string }) {
+export function DriverFleetCardSection({ driverId, driverName }: { driverId: string; driverName: string }) {
+  const isSuperadmin = useAuthStore((state) => state.operator?.role === 'superadmin');
+  const [assigning, setAssigning] = useState(false);
   const [showPin, setShowPin] = useState(false);
 
   const cardQuery = useQuery({
@@ -51,8 +55,17 @@ export function DriverFleetCardSection({ driverId }: { driverId: string }) {
             <FleetCardArt data-testid="driver-fleet-card-empty" code="" />
           </Box>
           <Text size="sm" c="dimmed">
-            Aucune carte Fleet associée à ce conducteur.
+            Aucune carte Fleet associée à ce conducteur. Sans carte, il ne peut pas recharger.
           </Text>
+          {isSuperadmin ? (
+            <Button
+              leftSection={<IconCreditCard size={16} />}
+              onClick={() => setAssigning(true)}
+              style={{ alignSelf: 'flex-start' }}
+            >
+              Associer une carte
+            </Button>
+          ) : null}
         </Stack>
       ) : (
         <Stack gap="md">
@@ -88,6 +101,12 @@ export function DriverFleetCardSection({ driverId }: { driverId: string }) {
           />
         </Stack>
       )}
+      <AssignFleetCardModal
+        opened={assigning}
+        driverId={driverId}
+        driverName={driverName}
+        onClose={() => setAssigning(false)}
+      />
     </SectionCard>
   );
 }

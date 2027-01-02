@@ -34,6 +34,7 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { PageHeader } from '@/shared/ui/page-header';
 import { InfoList, SectionCard } from '@/shared/ui/section-card';
 
+import { useAuthStore } from '@/features/auth/auth-store';
 import { listPartners } from '@/features/partners/api/partners-api';
 
 import {
@@ -49,6 +50,7 @@ import {
 import { DriverBonusSection } from './driver-bonus-section';
 import { DriverFleetCardSection } from './driver-fleet-card-section';
 import { DriverFormModal } from './driver-form-modal';
+import { DriverPinModal } from './driver-pin-modal';
 import {
   labelVehicleType,
   type DriverFuelPurchase,
@@ -207,7 +209,9 @@ export function DriverDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {driverId = ''} = useParams();
+  const isSuperadmin = useAuthStore((state) => state.operator?.role === 'superadmin');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [detailAction, setDetailAction] = useState<DetailAction | null>(null);
 
   const driverQuery = useQuery({
@@ -488,6 +492,10 @@ export function DriverDetailPage() {
   }
 
   const driverStatus = driver.status ?? 'inactive';
+  // Un superadmin choisit le code ; les autres admins en génèrent un au hasard.
+  const pinLabel = isSuperadmin ? 'Modifier le PIN' : 'Réinitialiser le PIN';
+  const openPinAction = () =>
+    isSuperadmin ? setIsPinModalOpen(true) : setDetailAction({type: 'resetPin'});
   const cashbackAvailable = detailedData?.cashbackAvailable ?? driver.cashbackAvailable;
   const cashbackUsed = detailedData?.cashbackUsed ?? driver.cashbackUsed;
 
@@ -506,11 +514,11 @@ export function DriverDetailPage() {
               variant="default"
               visibleFrom="sm"
               leftSection={<IconKey size={16} />}
-              onClick={() => setDetailAction({type: 'resetPin'})}
+              onClick={openPinAction}
               loading={resetPinMutation.isPending}
               disabled={isWorking && !resetPinMutation.isPending}
             >
-              Réinitialiser le PIN
+              {pinLabel}
             </Button>
             <Button
               color={nextDriverStatus === 'suspended' ? 'red' : 'green'}
@@ -528,8 +536,8 @@ export function DriverDetailPage() {
                 <Menu.Item hiddenFrom="sm" leftSection={<IconEdit size={15} />} onClick={() => setIsEditModalOpen(true)}>
                   Modifier
                 </Menu.Item>
-                <Menu.Item hiddenFrom="sm" leftSection={<IconKey size={15} />} onClick={() => setDetailAction({type: 'resetPin'})}>
-                  Réinitialiser le PIN
+                <Menu.Item hiddenFrom="sm" leftSection={<IconKey size={15} />} onClick={openPinAction}>
+                  {pinLabel}
                 </Menu.Item>
                 <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => setDetailAction({type: 'delete'})}>
                   Supprimer le conducteur
@@ -594,7 +602,7 @@ export function DriverDetailPage() {
 
             <DriverBonusSection driverId={driverId} driverName={buildDriverName(driver)} />
 
-            <DriverFleetCardSection driverId={driverId} />
+            <DriverFleetCardSection driverId={driverId} driverName={buildDriverName(driver)} />
 
             <Card padding={0}>
               <Tabs defaultValue="pleins">
@@ -788,6 +796,13 @@ export function DriverDetailPage() {
         loading={isWorking}
         onConfirm={handleConfirmAction}
         onClose={() => setDetailAction(null)}
+      />
+
+      <DriverPinModal
+        opened={isPinModalOpen}
+        driverId={driverId}
+        driverName={buildDriverName(driver)}
+        onClose={() => setIsPinModalOpen(false)}
       />
     </Stack>
   );
